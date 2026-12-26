@@ -436,3 +436,78 @@ test("HubSpot blocks unsigned calls and rejects upstream errors", async (t) => {
   );
   await assert.rejects(counts("test"), /denied/);
 });
+import { begin, valid, readReport } from "./api/brevo.ts";
+test("Brevo requests campaign read only and binds the flow to its owner and browser", () => {
+  const { url, proof } = begin("A", "client", "server-secret");
+  const p = new URL(url),
+    s = p.searchParams.get("state");
+  assert.equal(p.origin, "https://oauth.brevo.com");
+  assert.equal(p.searchParams.get("scope"), "campaigns.email:read");
+  assert.equal(
+    p.searchParams.get("redirect_uri"),
+    "https://inboxiq-v2.vercel.app/api/brevo",
+  );
+  assert.ok(!url.includes("server-secret"));
+  assert.ok(valid("A", "server-secret", s, proof));
+  assert.ok(!valid("B", "server-secret", s, proof));
+  assert.ok(!valid("A", "server-secret", s, ""));
+  assert.ok(!valid("A", "server-secret", s, proof, Date.now() + 301000));
+});
+test("Brevo rejects extra, missing and incorrect scopes before reporting", async (t) => {
+  const scopes = [
+    "campaigns.email:read contacts:read",
+    undefined,
+    "campaigns.email:write",
+  ];
+  t.mock.method(globalThis, "fetch", async (u) => {
+    assert.ok(u.endsWith("/token"));
+    return Response.json({
+      token_type: "Bearer",
+      access_token: "sample",
+      scope: scopes.shift(),
+    });
+  });
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(readReport("id", "secret", "code"), /scope/);
+});
+test("Brevo exchanges the code once and accepts a valid empty campaign list", async (t) => {
+  let n = 0;
+  t.mock.method(globalThis, "fetch", async (u, a) => {
+    if (!n++) {
+      assert.equal(a.body.get("code"), "demo");
+      return Response.json({
+        access_token: "sample",
+        token_type: "Bearer",
+        scope: "campaigns.email:read",
+        refresh_token: "hidden",
+      });
+    }
+    assert.equal(a.headers.Authorization, "Bearer sample");
+    assert.match(u, /emailCampaigns\?status=sent/);
+    return Response.json({ campaigns: [] });
+  });
+  assert.deepEqual(await readReport("id", "secret", "demo"), []);
+  assert.equal(n, 2);
+});
+test("Brevo callback handles denial without interpolating untrusted query data", async () => {
+  const headers = {};
+  const response = {
+    setHeader(k, v) {
+      headers[k] = v;
+    },
+    status(n) {
+      assert.equal(n, 200);
+      return this;
+    },
+    send(v) {
+      return v;
+    },
+  };
+  const html = await brevo(
+    { method: "GET", query: { state: "bad-value", error: "denied" } },
+    response,
+  );
+  assert.ok(!html.includes("bad-value"));
+  assert.match(html, /has\('error'\)/);
+  assert.equal(headers["Referrer-Policy"], "no-referrer");
+});

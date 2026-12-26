@@ -51,7 +51,11 @@ Test moving one CTA earlier in the email. Randomize eligible opted-in recipients
 
 ### Brevo
 
-Sign in to V2 and open Campaigns → Brevo. Enter a dedicated test key directly in the masked field and fetch reports. The server requests the latest 50 sent campaigns in descending order with globalStats. It returns campaign names and selected aggregate counts. It does not retain the key in app storage. The browser clears the field when submitted. Verify the counts against one known send in Brevo and check a no-campaign account. Missing values are shown as a dash. A 403 calls for checking key permissions or IP allowlists. A 429 calls for waiting. Do not disable provider protections. No contact export or send route exists.
+Run `node InboxIQ-Brevo-Setup.mjs` on the same computer as Chrome with Node 22 or 24 and npm. The helper installs the pinned official CLI under your home directory, starts browser login and creates a private app for the signed-in organization. It replaces the default scopes with only `campaigns.email:read` before any consent step, uploads the configuration, checks the result and opens the official credential display prompt. Keep the terminal private. Existing API keys are unchanged. The CLI retains its own local login. Reruns reuse the saved registration marker.
+
+Set BREVO_CLIENT_ID and BREVO_CLIENT_SECRET in the Vercel production environment, with the secret marked sensitive. Redeploy. The exact redirect is https://inboxiq-v2.vercel.app/api/brevo. Never use a VITE_ prefix for client secrets. Sign in to InboxIQ and choose Campaigns → Brevo → Connect with Brevo. Check the permission on the consent screen before approving. Compare the result to a known sent campaign or confirm an empty account returns zero rows.
+
+The private app uses a popup, an account-bound five-minute state check in an HttpOnly cookie, and server-side code exchange. It rejects additional or missing scopes and discards tokens after the report. Each import requires a new authorization flow. No background sync, refresh-token storage, sending or external customer installation is enabled. Removing a displayed report does not remove saved workspace copies or revoke consent in Brevo. The next step for outside customers is a separate public PKCE app and provider review.
 
 ### Google Postmaster Tools v2
 

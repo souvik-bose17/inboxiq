@@ -28,7 +28,7 @@ Imported data stays in memory unless saved in a workspace. Imported campaign nam
 
 ## Evidence and outstanding work
 
-The V2 deployment uses email-link authentication and supports explicit workspace versions. Figma and Lovable are separate design artifacts. Run the credential-free InboxIQ-Smoke.postman_collection.json with Newman. Provider acceptance still requires a Brevo test key, verified Google domain and OAuth setup. See PRODUCT.md for the deployment checklist.
+The V2 deployment uses email-link authentication and supports explicit workspace versions. Figma and Lovable are separate design artifacts. Run the credential-free InboxIQ-Smoke.postman_collection.json with Newman. Provider acceptance still requires Brevo private OAuth registration, verified Google domain and OAuth setup. See PRODUCT.md for the deployment checklist.
 
 ## Model routing
 
