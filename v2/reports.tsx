@@ -6,11 +6,13 @@ import DNS from "./domain.js";
 export function Reports({
   db,
   delivery,
+  crm,
   reports,
   report,
 }: {
   db: SupabaseClient;
   delivery: boolean;
+  crm: boolean;
   reports: Row;
   report: (x: Row) => void;
 }) {
@@ -27,7 +29,7 @@ export function Reports({
     [],
   );
   const id = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-  const type = delivery ? "google" : "brevo";
+  const type = delivery ? "google" : crm ? "hubspot" : "brevo";
   function finish(value: string) {
     if (active.current) {
       report({ ...reports, [type]: value });
@@ -35,16 +37,19 @@ export function Reports({
       wait(false);
     }
   }
-  async function brevo() {
+  async function fetchReport() {
     const secret = key.current!.value.trim();
     key.current!.value = "";
-    if (!secret) return msg("Enter your Brevo key.");
+    if (!secret)
+      return msg(
+        crm ? "Enter a HubSpot service key." : "Enter your Brevo key.",
+      );
     wait(true);
-    msg("Reading Brevo…");
+    msg(crm ? "Reading HubSpot…" : "Reading Brevo…");
     try {
       const token = (await db.auth.getSession()).data.session?.access_token;
       if (!token) throw Error();
-      const r = await fetch("/api/brevo", {
+      const r = await fetch(crm ? "/api/hubspot" : "/api/brevo", {
         method: "POST",
         headers: {
           Authorization: "Bearer " + token,
@@ -57,12 +62,31 @@ export function Reports({
       if (!r.ok) {
         msg(
           r.status === 403
-            ? "Brevo denied access. Check your key and IP restrictions."
+            ? crm
+              ? "HubSpot denied access. Check the key and contact read scope."
+              : "Brevo denied access. Check your key and IP restrictions."
             : "Report unavailable · " + r.status,
         );
         return;
       }
       const data = await r.json();
+      if (crm) {
+        if (
+          ![data.all, data.lead, data.customer].every(
+            (n) => Number.isSafeInteger(n) && n >= 0,
+          )
+        )
+          throw Error();
+        return finish(
+          [
+            new Date().toISOString(),
+            "All contacts · " + data.all,
+            "Lead · " + data.lead,
+            "Customer · " + data.customer,
+            "Other stages are included only in the total. These counts do not establish marketing consent.",
+          ].join("\n"),
+        );
+      }
       finish(
         [
           new Date().toISOString() +
@@ -139,7 +163,9 @@ export function Reports({
       <summary>
         {delivery
           ? "Google Postmaster Tools · Gmail metrics"
-          : "Brevo · Campaign reports"}
+          : crm
+            ? "HubSpot · Lifecycle counts"
+            : "Brevo · Campaign reports"}
       </summary>
       {delivery ? (
         <>
@@ -173,19 +199,29 @@ export function Reports({
         </>
       ) : (
         <>
-          <p>
-            Read up to 50 sent campaigns separately from the dashboard. A
-            dedicated Brevo API key passes through the InboxIQ server for this
-            request only. The app does not save the key. Use a test account with
-            restricted permissions where possible.
-          </p>
+          {crm ? (
+            <p>
+              Single-account pilot · Use a dedicated service key with only
+              crm.objects.contacts.read. InboxIQ forwards it to HubSpot for this
+              request and discards returned record IDs. Only counts are shown.
+              Saving a workspace includes the report. This does not change
+              audience segments.
+            </p>
+          ) : (
+            <p>
+              Read up to 50 sent campaigns separately from the dashboard. A
+              dedicated Brevo API key passes through the InboxIQ server for this
+              request only. The app does not save the key. Use a test account
+              with restricted permissions where possible.
+            </p>
+          )}
           <div className="row">
             <label>
-              Brevo API key
+              {crm ? "HubSpot service key" : "Brevo API key"}
               <input ref={key} type="password" autoComplete="off" />
             </label>
-            <button disabled={busy} onClick={brevo}>
-              Fetch reports
+            <button disabled={busy} onClick={fetchReport}>
+              {crm ? "Fetch counts" : "Fetch reports"}
             </button>
           </div>
         </>

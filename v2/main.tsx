@@ -882,10 +882,11 @@ function App({ owner }: { owner: string }) {
             <pre>{archive}</pre>
           </details>
         )}
-        {db && owner && (page === 0 || page === 2) && (
+        {db && owner && (page === 0 || page === 2 || page === 3) && (
           <Reports
             key={page + "-" + revision}
             delivery={page === 2}
+            crm={page === 3}
             db={db}
             reports={reports}
             report={report}

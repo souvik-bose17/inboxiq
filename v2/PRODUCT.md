@@ -100,3 +100,9 @@ Prioritize Brevo campaign reporting and HubSpot lifecycle reporting. The goal is
 - Workflow drafts with a trigger, conditions, delay, action preview, run history and dry run. Keep sending disabled until a separate permission grant, explicit approval, send-time consent checks, deduplication, frequency caps and an emergency stop are tested.
 
 [Brevo authorization](https://developers.brevo.com/docs/authentication-schemes) · [HubSpot authorization](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/overview)
+
+## HubSpot single-account pilot and Brevo OAuth plan
+
+Audience → HubSpot accepts a temporary input of a dedicated service key with crm.objects.contacts.read only. The authenticated server requests total, lead and customer counts with three CRM searches requesting only the object ID for at most one result per query. It drops those records and returns counts. No key is stored by the app. Saved reports include counts and timestamps. Counts are independent of the audience import, may lag CRM changes and must never be interpreted as consent. Revoke the service key in HubSpot after testing. No external customer installation is supported by this pilot.
+
+For Brevo keep existing account keys unchanged. Register a separate OAuth app for development with the minimum campaign reporting permissions. Validate read permissions against a dedicated account before public review. Use an authorization code with PKCE, a fixed callback, one-time session-bound state, server-side token protection, tenant checks on every refresh, an explicit disconnect action and revocation tests. Verify that the granted permissions exclude sends and contact writes before onboarding customers.

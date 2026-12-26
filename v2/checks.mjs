@@ -397,3 +397,42 @@ test("missing revenue and duplicate columns cannot silently change a report", ()
   );
   assert.throws(() => inspectExport("a,a\n1,2", false));
 });
+import hs, { counts } from "./api/hubspot.ts";
+test("HubSpot exposes only counts from restricted searches", async (t) => {
+  let i = 0;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, "https://api.hubapi.com/crm/v3/objects/contacts/search");
+    const b = JSON.parse(init.body);
+    assert.equal(b.limit, 1);
+    assert.deepEqual(b.properties, ["hs_object_id"]);
+    assert.equal(
+      b.filterGroups[0]?.filters[0].value,
+      [undefined, "lead", "customer"][i],
+    );
+    return Response.json({
+      total: [15, 5, 0][i++],
+      results: [{ id: "private" }],
+    });
+  });
+  assert.deepEqual(await counts("test"), { all: 15, lead: 5, customer: 0 });
+});
+test("HubSpot blocks unsigned calls and rejects upstream errors", async (t) => {
+  const res = {
+    setHeader() {},
+    status(n) {
+      return {
+        json() {
+          return n;
+        },
+      };
+    },
+  };
+  assert.equal(await hs({ method: "POST", headers: {} }, res), 401);
+  assert.equal(await hs({ method: "GET" }, res), 405);
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 403 }),
+  );
+  await assert.rejects(counts("test"), /denied/);
+});
