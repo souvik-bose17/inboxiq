@@ -174,3 +174,65 @@ export function unpack(x: Row) {
     subs: x.subs === null ? null : readCSV(x.subs, true),
   };
 }
+
+export function inspectExport(text: string, aud: boolean) {
+  const p = Papa.parse<string[]>(text, { skipEmptyLines: "greedy" });
+  const [h, ...rows] = p.data;
+  const headers = h?.map((x) => x.trim()) || [];
+  if (
+    p.errors.length ||
+    !rows.length ||
+    rows.length > 10000 ||
+    headers.length > 150 ||
+    headers.some((x) => !x) ||
+    new Set(headers).size !== headers.length ||
+    rows.some((r) => r.length !== headers.length)
+  )
+    throw Error(
+      "Check export headers, row lengths and delimiter. Use 1–10,000 rows with unique headers.",
+    );
+  const fields = (aud ? audienceFields : campaignFields).split(",");
+  const aliases: Record<string, string[]> = {
+    name: ["campaign_name", "campaign"],
+    sent_at: ["send_date", "date_sent"],
+    opens: ["unique_opens"],
+    clicks: ["unique_clicks", "unique_clickers"],
+    id: ["subscriber_id", "contact_id"],
+    status: ["subscription_status"],
+    revenue: ["revenue_inr"],
+  };
+  const mapping = fields.map((f) =>
+    headers.findIndex((h) =>
+      [f, ...(aliases[f] || [])].includes(
+        h.toLowerCase().replace(/[ -]+/g, "_"),
+      ),
+    ),
+  );
+  return { headers, rows, fields, mapping, aud };
+}
+export function mapExport(x: ReturnType<typeof inspectExport>) {
+  const used = x.mapping.filter((i) => i >= 0);
+  if (new Set(used).size !== used.length)
+    throw Error("Select a different source column for each field.");
+  if (
+    x.fields.some(
+      (f, i) =>
+        x.mapping[i] < 0 &&
+        (x.aud ||
+          [
+            "name",
+            "sent_at",
+            "sent",
+            "delivered",
+            "clicks",
+            "conversions",
+            "revenue",
+          ].includes(f)),
+    )
+  )
+    throw Error("Map every required field before importing.");
+  const mapped = x.rows.map((row) =>
+    x.mapping.map((i) => (i < 0 ? "" : row[i])),
+  );
+  return readCSV(Papa.unparse([x.fields, ...mapped]), x.aud);
+}

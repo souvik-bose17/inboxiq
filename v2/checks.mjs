@@ -360,3 +360,40 @@ test("Brevo blocks anonymous and invalid method before contacting provider", asy
     400,
   );
 });
+import { inspectExport, mapExport } from "./logic.ts";
+test("ESP export maps custom headers and discards unmapped fields", () => {
+  const raw =
+    "Campaign Name,Send Date,Sent,Delivered,Unique Clicks,Conversions,Revenue INR,Excluded field\nSpring,2026-11-21,10,9,2,1,100,discard";
+  const x = inspectExport(raw, false);
+  const [r] = mapExport(x);
+  assert.equal(r.name, "Spring");
+  assert.equal(r.opens, null);
+  assert.equal(r.revenue, 100);
+  assert.ok(!JSON.stringify(r).includes("discard"));
+  x.mapping[1] = 0;
+  assert.throws(() => mapExport(x), /different source/);
+});
+test("CRM mapping excludes suppressed contacts and refuses ambiguous consent", () => {
+  const raw =
+    "Contact ID,Subscription status,Age days,Last click days,Clicks 90d,Orders 90d\nAA_01,suppressed,60,20,1,0";
+  assert.equal(
+    segment(mapExport(inspectExport(raw, true))[0]).group,
+    "Excluded",
+  );
+  assert.throws(() =>
+    mapExport(inspectExport(raw.replace("suppressed", "yes"), true)),
+  );
+});
+test("missing revenue and duplicate columns cannot silently change a report", () => {
+  assert.throws(
+    () =>
+      mapExport(
+        inspectExport(
+          "name,sent_at,sent,delivered,opens,clicks,conversions\nA,2026-12-01,2,2,2,1,1",
+          false,
+        ),
+      ),
+    /required/,
+  );
+  assert.throws(() => inspectExport("a,a\n1,2", false));
+});

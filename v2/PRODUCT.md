@@ -78,3 +78,25 @@ Release gates include desktop and mobile flows, cross-user isolation, explicit s
 - In signed-in production Chrome a fictional draft was saved, recovered after reload with exact text and removed. The list returned to zero. Imported CSV round-trip verification was automated locally.
 - The first Newman run reached the old build during rollout. After the release became ready, all 16 assertions across six production requests passed. Root returned 200, provider HEAD 204, both unsupported GETs 405 and both anonymous POSTs 401. No valid provider key or paid generation was used in the smoke run.
 - Brevo field mapping and Google response parsing were tested using fixtures. Real provider acceptance and scheduled monitoring remain open.
+
+## Customer integrations roadmap · 26 December update
+
+Available now — Delivery includes an independent interactive 14-day fictional Postmaster example. It is never passed to AI, saved as provider evidence or used to rank actual campaigns. Campaigns and Audience support matching custom CSV headers to the template fields. Template-compatible files import directly. Other exports require manual confirmation. Files need compatible values and units. Unmapped fields are discarded and there is no write-back. Use anonymous data for the pilot.
+
+### Next release · one ESP and one CRM
+
+Prioritize Brevo campaign reporting and HubSpot lifecycle reporting. The goal is for a customer to authorize their own account and reach a trustworthy first report. Track time to first reconciled report and the fraction of connections that reach one within 24 hours. Separate connection failures, no data, missing permissions and incomplete imports. Do not log tokens or customer content.
+
+1. Add an Integrations page with available, connected, action required and disconnected states. Show permissions, external account label, last successful import and data freshness. Offer manual refresh first.
+2. Establish workspace memberships and roles before sharing data with teams. Bind each authorization to a user and workspace, verify membership again on callback, use one-time state and provider-supported PKCE, and keep refresh credentials in a server-only encrypted store. Existing user-owned snapshots are independent of team access.
+3. Build separate provider adapters using minimal read permissions. Request Brevo public app review for external installs. Use HubSpot OAuth for multiple customer accounts. Start with counts by CRM lifecycle stage. Avoid persisting personal contact details. Keep campaign, contact and deal metrics separate until a valid join and attribution model exist.
+4. Deduplicate by workspace, connection, object type and external ID. Preserve provider definitions, source dates and currencies. Handle pagination, revoked access, rate limits, retries and stale reads. Show the last successful result with its timestamp on failure. On disconnect stop future jobs, revoke where supported, and offer a separate confirmed data purge.
+5. Validate two independent accounts, including overlapping external IDs, denied scopes, duplicate deliveries, expired credentials, partial sync and an empty account. Reconcile one real authorized report per provider. Require privacy and retention review and a supported production hosting plan before a commercial launch.
+
+### Later releases
+
+- Segment builder with nested conditions, suppression precedence, explainable exclusions and audience preview. A first example is opted-in customers with an order in 90 days and no click in 30 days.
+- Conversion templates for onboarding, first purchase and win-back. Each includes a hypothesis, CTA, eligible segment, goal, attribution window and guardrail. Measure observed results against a holdout.
+- Workflow drafts with a trigger, conditions, delay, action preview, run history and dry run. Keep sending disabled until a separate permission grant, explicit approval, send-time consent checks, deduplication, frequency caps and an emergency stop are tested.
+
+[Brevo authorization](https://developers.brevo.com/docs/authentication-schemes) · [HubSpot authorization](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/overview)

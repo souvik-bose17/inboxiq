@@ -1,6 +1,6 @@
 import { Cloud } from "./cloud";
 import { Reports } from "./reports";
-import { pack, unpack } from "./logic";
+import { inspectExport, mapExport, pack, unpack } from "./logic";
 import React, { useState as state, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -91,6 +91,74 @@ function download(name: string, text: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+function DeliveryDemo() {
+  const series = [
+    {
+      title: "Spam reports",
+      rates: [
+        0.04, 0.05, 0.04, 0.07, 0.06, 0.09, 0.11, 0.12, 0.16, 0.31, 0.19, 0.12,
+        0.09, 0.06,
+      ],
+    },
+    {
+      title: "SPF",
+      rates: [99, 99, 99, 100, 100, 99, 98, 97, 96, 94, 97, 98, 99, 100],
+    },
+    {
+      title: "DKIM",
+      rates: [100, 100, 99, 99, 100, 100, 99, 98, 96, 95, 99, 99, 100, 100],
+    },
+    {
+      title: "DMARC",
+      rates: [99, 99, 99, 99, 99, 99, 98, 97, 96, 93, 97, 98, 99, 99],
+    },
+  ];
+  const [day, select] = state(9);
+  const spam = series[0].rates[day];
+  return (
+    <details className="vault">
+      <summary>Postmaster demo · 14 days of fictional data</summary>
+      <p>
+        Sample only · tea.example · No Google account connected to this demo.
+        Select a day to inspect the rates.
+      </p>
+      <div className="demoBars" aria-label="Daily spam report rate">
+        {series[0].rates.map((v, i) => (
+          <button
+            key={i}
+            aria-label={"Day " + (i + 1) + " spam " + v + "%"}
+            title={"Day " + (i + 1) + " · " + v + "%"}
+            aria-pressed={i === day}
+            onClick={() => select(i)}
+          >
+            <span
+              style={{
+                height: (v / 0.35) * 100 + "%",
+                background:
+                  v >= 0.3 ? "#b13a32" : v >= 0.1 ? "#ab6909" : "#167869",
+              }}
+            />
+            {i + 1}
+          </button>
+        ))}
+      </div>
+      <p>
+        <b>Day {day + 1}</b> ·{" "}
+        {spam >= 0.3
+          ? "High spam rate. Check consent and recent changes before the next send."
+          : spam >= 0.1
+            ? "Review complaints by campaign and audience."
+            : "Below the 0.1% review threshold."}
+      </p>
+      <KPI pairs={series.map((s) => [s.title, s.rates[day] + "%"])} />
+      <p>
+        SPF, DKIM and DMARC show authentication success. A change on the same
+        day does not establish the cause of a spam spike.
+      </p>
+    </details>
+  );
+}
+
 function Import({
   aud = false,
   apply,
@@ -99,8 +167,13 @@ function Import({
   apply: (rows: Row[]) => void;
 }) {
   const [error, set] = state("");
+  const [mapping, map] = state<ReturnType<typeof inspectExport> | null>(null);
   return (
     <>
+      <p>
+        {aud ? "CRM" : "ESP"} export · Import a CSV to match custom column
+        names. Use the template for a direct import.
+      </p>
       <div className="row">
         <button
           onClick={() =>
@@ -125,9 +198,19 @@ function Import({
               const f = e.target.files?.[0];
               e.target.value = "";
               if (!f) return;
+              map(null);
               try {
                 if (f.size > 2000000) throw Error("Limit 2 MB");
-                apply(readCSV(await f.text(), aud));
+                const text = await f.text();
+                const details = inspectExport(text, aud);
+                if (
+                  details.headers.every((h) => details.fields.includes(h)) &&
+                  details.fields
+                    .slice(0, aud ? 6 : 8)
+                    .every((h) => details.headers.includes(h))
+                )
+                  apply(readCSV(text, aud));
+                else map(details);
                 set("");
               } catch (x) {
                 set(String(x));
@@ -137,6 +220,7 @@ function Import({
         </label>
         <button
           onClick={() => {
+            map(null);
             apply(aud ? people : campaigns);
             set("");
           }}
@@ -144,6 +228,81 @@ function Import({
           Reset
         </button>
       </div>
+      {mapping && (
+        <article>
+          <h3>Map your {aud ? "CRM" : "ESP"} export</h3>
+          <p>
+            {mapping.rows.length} rows · Match each required field (*) to one
+            column. Only mapped fields will be imported. Remove personal
+            information before importing.
+          </p>
+          <p>
+            {aud
+              ? "Use pseudonymous IDs and status values active, suppressed, unsubscribed or unknown. Active requires confirmed consent."
+              : "Use YYYY-MM-DD dates, unique opens and clicks, counts rather than percentages, and INR revenue. Leave optional fields blank if unknown."}
+          </p>
+          <div className="mapping">
+            {mapping.fields.map((f, i) => (
+              <label key={f}>
+                {f}
+                {aud ||
+                [
+                  "name",
+                  "sent_at",
+                  "sent",
+                  "delivered",
+                  "clicks",
+                  "conversions",
+                  "revenue",
+                ].includes(f)
+                  ? " *"
+                  : ""}
+                <select
+                  value={mapping.mapping[i]}
+                  onChange={(e) => {
+                    set("");
+                    map({
+                      ...mapping,
+                      mapping: mapping.mapping.map((v, j) =>
+                        j === i ? Number(e.target.value) : v,
+                      ),
+                    });
+                  }}
+                >
+                  <option value={-1}>Skip column</option>
+                  {mapping.headers.map((h, j) => (
+                    <option key={j} value={j}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          <button
+            className="primary"
+            onClick={() => {
+              try {
+                apply(mapExport(mapping));
+                map(null);
+                set("");
+              } catch (x) {
+                set(String(x));
+              }
+            }}
+          >
+            Import mapped rows
+          </button>{" "}
+          <button
+            onClick={() => {
+              map(null);
+              set("");
+            }}
+          >
+            Cancel import
+          </button>
+        </article>
+      )}
       {error && <p role="alert">{error}</p>}
     </>
   );
@@ -716,6 +875,7 @@ function App({ owner }: { owner: string }) {
             ][page]
           }
         </p>
+        {page === 2 && <DeliveryDemo />}
         {page === 4 && archive && (
           <details className="vault">
             <summary>Saved recommendations and outcomes</summary>
@@ -734,6 +894,7 @@ function App({ owner }: { owner: string }) {
         {page === 0 && (
           <>
             <Import
+              key={revision}
               apply={(r) => {
                 load(r);
                 from("");
@@ -1113,6 +1274,7 @@ function App({ owner }: { owner: string }) {
         {page === 3 && (
           <>
             <Import
+              key={revision}
               aud
               apply={(x) => {
                 importSubs(x);
