@@ -129,3 +129,48 @@ export function weekly(rows: Row[]) {
   let end = Math.max(...rows.map((x) => Date.parse(x.sent_at)));
   return rows.filter((x) => end - Date.parse(x.sent_at) < 7 * 86400000);
 }
+
+export function pack(rows: Row[], aud = false) {
+  return Papa.unparse(rows, {
+    columns: (aud ? audienceFields : campaignFields).split(","),
+  });
+}
+export function unpack(x: Row) {
+  const strings = (v: any) =>
+    v &&
+    typeof v === "object" &&
+    !Array.isArray(v) &&
+    Object.values(v).every((a) => typeof a === "string");
+  if (
+    x?.version !== 1 ||
+    (x.history !== undefined &&
+      (!Array.isArray(x.history) ||
+        x.history.length > 12 ||
+        x.history.some(
+          (h: Row) =>
+            typeof h?.host !== "string" ||
+            typeof h.time !== "string" ||
+            !Array.isArray(h.items) ||
+            h.items.some(
+              (v: Row) =>
+                !v ||
+                (v.a != null && typeof v.a !== "string") ||
+                !["k", "s", "t", "p"].every((k) => typeof v[k] === "string") ||
+                (v.r != null &&
+                  (!Array.isArray(v.r) ||
+                    !v.r.every((r: any) => typeof r === "string"))),
+            ),
+        ))) ||
+    !strings(x.fields) ||
+    !strings(x.form) ||
+    !x.plan ||
+    typeof x.plan !== "object" ||
+    !Object.values(x.plan).every(strings) ||
+    !strings(x.reports)
+  )
+    throw Error("Invalid workspace format");
+  return {
+    rows: x.rows === null ? null : readCSV(x.rows),
+    subs: x.subs === null ? null : readCSV(x.subs, true),
+  };
+}

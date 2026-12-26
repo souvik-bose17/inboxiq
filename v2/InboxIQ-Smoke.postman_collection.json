@@ -1,0 +1,152 @@
+{
+  "info": {
+    "name": "InboxIQ production smoke \u2022 no credentials",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://inboxiq-v2.vercel.app"
+    }
+  ],
+  "item": [
+    {
+      "name": "App",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([200]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "AI capabilities",
+      "request": {
+        "method": "HEAD",
+        "url": "{{baseUrl}}/api/generate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([204]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Provider status\",()=>pm.expect(pm.response.headers.has(\"X-InboxIQ-Providers\")).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject AI GET",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/generate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([405]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unsigned AI",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/generate",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([401, 503]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject Brevo GET",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/brevo"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([405]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unsigned Brevo",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/brevo",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([401]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

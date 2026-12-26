@@ -261,3 +261,102 @@ test("delivery volume cannot be relabelled as a subscriber count", () => {
     "24,690 deliveries",
   );
 });
+import { pack, unpack } from "./logic.ts";
+import { query, formatStats, getStats } from "./postmaster.ts";
+import brevo, { sanitize } from "./api/brevo.ts";
+test("snapshot revalidates imported rows and preserves missing metrics", () => {
+  const c = readCSV(
+    'name,sent_at,sent,delivered,opens,clicks,conversions,revenue\n"Tea, Dec",2026-12-01,10,9,,2,1,99',
+  );
+  const a = readCSV(audienceFields + "\nuser_3,suppressed,89,,0,0", true);
+  const x = {
+    rows: pack(c),
+    subs: pack(a, true),
+    version: 1,
+    fields: { draft: "hello" },
+    form: {},
+    reports: {},
+    plan: { test: { status: "Completed", outcome: "2 clicks" } },
+  };
+  assert.deepEqual(unpack(x), { rows: c, subs: a });
+  assert.throws(() => unpack({ ...x, subs: "bad" }));
+  assert.throws(() => unpack({ ...x, plan: { a: { status: {} } } }));
+});
+const now = Date.UTC(2026, 0, 4);
+test("Postmaster v2 window crosses year, excludes today", () => {
+  const q = query(now);
+  assert.deepEqual(q.timeQuery.dateRanges.dateRanges, [
+    {
+      start: { year: 2025, month: 12, day: 21 },
+      end: { year: 2026, month: 1, day: 3 },
+    },
+  ]);
+  assert.equal(q.metricDefinitions.length, 4);
+});
+test("Postmaster zero, threshold and missing days are distinct", () => {
+  const date = { year: 2026, month: 1, day: 3 };
+  const t = formatStats(
+    [
+      { date, metric: "spam", value: { doubleValue: 0.003 } },
+      { date, metric: "spf", value: { floatValue: 0 } },
+    ],
+    now,
+  );
+  assert.match(t, /0.300% \/ 0.000% \/ — \/ — · Review spam urgently/);
+  assert.match(formatStats([], now), /No reportable/);
+});
+test("Google query paginates and fails closed on denial", async (t) => {
+  let n = 0;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.match(url, /v2\/domains\/example.com\/domainStats:query$/);
+    if (++n === 2) assert.equal(JSON.parse(init.body).pageToken, "more");
+    return n === 3
+      ? new Response(null, { status: 403 })
+      : Response.json(n === 1 ? { nextPageToken: "more" } : {});
+  });
+  await getStats("example.com", "fake");
+  assert.equal(n, 2);
+  await assert.rejects(getStats("example.com", "fake"), /403/);
+});
+test("Brevo returns only aggregate fields, preserves zero", () => {
+  const [x] = sanitize({
+    campaigns: [
+      {
+        name: "tea",
+        htmlContent: "private",
+        recipients: {},
+        statistics: { globalStats: { sent: 50, complaints: 0 } },
+      },
+    ],
+  });
+  assert.equal(x.sent, 50);
+  assert.equal(x.complaints, 0);
+  assert.equal(x.delivered, null);
+  assert.ok(!("htmlContent" in x || "recipients" in x));
+});
+test("Brevo blocks anonymous and invalid method before contacting provider", async (t) => {
+  t.mock.method(globalThis, "fetch", () => assert.fail());
+  const res = {
+    status(n) {
+      this.code = n;
+      return this;
+    },
+    setHeader() {},
+    json() {
+      return this.code;
+    },
+  };
+  assert.equal(await brevo({ method: "POST", headers: {} }, res), 401);
+  assert.equal(await brevo({ method: "GET" }, res), 405);
+  assert.equal(
+    await brevo(
+      {
+        method: "POST",
+        headers: { authorization: "Bearer fake" },
+        body: { key: "x" },
+      },
+      res,
+    ),
+    400,
+  );
+});

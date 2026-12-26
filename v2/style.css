@@ -312,3 +312,24 @@ footer {
     max-width: 100%;
   }
 }
+.vault {
+  background: white;
+  border: 1px solid #d9e5e5;
+  padding: 14px 18px;
+  border-radius: 12px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.vault summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #155f57;
+}
+.vault input {
+  max-width: 100%;
+}
+.vault pre {
+  max-height: 340px;
+  overflow: auto;
+  white-space: pre-wrap;
+}

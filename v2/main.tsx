@@ -1,3 +1,6 @@
+import { Cloud } from "./cloud";
+import { Reports } from "./reports";
+import { pack, unpack } from "./logic";
 import React, { useState as state, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -184,7 +187,19 @@ function field(
     </label>
   );
 }
-function App() {
+function Account() {
+  const [owner, set] = state("");
+  useEffect(() => {
+    const sub = db?.auth.onAuthStateChange((_, s) => set(s?.user.id || ""));
+    return () => sub?.data.subscription.unsubscribe();
+  }, []);
+  return <App key={owner} owner={owner} />;
+}
+function App({ owner }: { owner: string }) {
+  const [revision, change] = state(0);
+  const [reports, report] = state<Row>({}),
+    [archive, archived] = state("");
+
   const [page, go] = state(0),
     [rows, load] = state(campaigns),
     [subs, importSubs] = state<Row[]>(people),
@@ -284,7 +299,7 @@ function App() {
   const sampleMode = rows === campaigns;
   const [domain, setDomain] = state(""),
     [selector, setSel] = state(""),
-    [history, save] = saved<Row[]>("checks", []),
+    [history, save] = state<Row[]>([]),
     [busy, wait] = state(false),
     [error, err] = state("");
   async function check() {
@@ -299,7 +314,12 @@ function App() {
       else
         save(
           [
-            { host, time: new Date().toLocaleString(), items: res.items },
+            {
+              host,
+              selector,
+              time: new Date().toLocaleString(),
+              items: res.items,
+            },
             ...history,
           ].slice(0, 12),
         );
@@ -509,7 +529,7 @@ function App() {
         ]
       : []),
   ];
-  const [plans, record] = saved<Row>("plans", {}),
+  const [plans, record] = state<Row>({}),
     [temp, remember] = state<Row>({});
   const local = sampleMode && subs === people;
   const plan = local ? plans : temp;
@@ -530,6 +550,59 @@ function App() {
       ].join(" • "),
     ),
   ].join("\n\n");
+  function snapshot() {
+    return {
+      version: 1,
+      rows: sampleMode ? null : pack(rows),
+      subs: subs === people ? null : pack(subs, true),
+      form,
+      plan,
+      reports,
+      history,
+      fields: {
+        picked,
+        start,
+        end,
+        type,
+        status,
+        against,
+        group,
+        draft,
+        source,
+        growth,
+        summary,
+      },
+    };
+  }
+  function restore(x: Row) {
+    const r = unpack(x),
+      f = x.fields;
+    load(r.rows ?? campaigns);
+    importSubs(r.subs ?? people);
+    pick(f.picked);
+    from(f.start);
+    to(f.end);
+    filter(f.type);
+    show(f.status);
+    compare(f.against);
+    choose(f.group);
+    edit(x.form);
+    write(f.draft);
+    tag(f.source);
+    advise(f.growth);
+    archived(f.summary);
+    record(!r.rows && !r.subs ? x.plan : {});
+    remember(r.rows || r.subs ? x.plan : {});
+    change((n) => n + 1);
+    report(x.reports);
+    confirmSample(false);
+    done("");
+    rate("");
+    save(x.history || []);
+    setDomain("");
+    setSel("");
+    err("");
+  }
   return (
     <div className="frame">
       <aside>
@@ -608,9 +681,19 @@ function App() {
         <header>
           <span>Workspace　 /　 {pages[page]}</span>
           <b>
-            {sampleMode ? "Nilgiri Leaf · Sample" : "Local import"}　 /　 INR
+            {sampleMode ? "Nilgiri Leaf · Sample" : "Imported campaigns"}　 /　
+            INR
           </b>
         </header>
+        {db && owner && (
+          <Cloud
+            db={db}
+            owner={owner}
+            snapshot={snapshot}
+            restore={restore}
+            locked={thinking || busy}
+          />
+        )}
         <h1>
           {
             [
@@ -633,6 +716,21 @@ function App() {
             ][page]
           }
         </p>
+        {page === 4 && archive && (
+          <details className="vault">
+            <summary>Saved recommendations and outcomes</summary>
+            <pre>{archive}</pre>
+          </details>
+        )}
+        {db && owner && (page === 0 || page === 2) && (
+          <Reports
+            key={page + "-" + revision}
+            delivery={page === 2}
+            db={db}
+            reports={reports}
+            report={report}
+          />
+        )}
         {page === 0 && (
           <>
             <Import
@@ -649,6 +747,7 @@ function App() {
                 write("");
                 advise("");
                 remember({});
+                archived("");
               }}
             />
             <div className="row">
@@ -765,7 +864,7 @@ function App() {
               <p>
                 Unique opens, unique clicks and orders use delivered mail as
                 denominator. Open tracking is approximate. Missing values show
-                —. CSV files stay in this tab.
+                —. Imports stay in this tab unless saved.
               </p>
             </article>
             {c && (
@@ -950,11 +1049,46 @@ function App() {
               </div>
               <p>
                 Queries Cloudflare DNS with Google as fallback. Last 12 checks
-                stay on this device. Record checks cannot determine reputation
-                or inbox placement. SPF lookup counts are estimates.
+                stay in this tab unless saved. Record checks cannot determine
+                reputation or inbox placement. SPF lookup counts are estimates.
               </p>
               <p role="alert">{error}</p>
             </article>
+            {history[0] && (
+              <article>
+                <h3>DNS changes · {history[0].host}</h3>
+                {(() => {
+                  const h = history[0],
+                    prev = history
+                      .slice(1)
+                      .find(
+                        (x) => x.host === h.host && x.selector === h.selector,
+                      );
+                  if (!prev)
+                    return (
+                      <p>
+                        Baseline recorded. Repeat with the same selector to
+                        compare.
+                      </p>
+                    );
+                  const diff = h.items.filter((i: Row) => {
+                    const v = prev.items.find((x: Row) => x.k === i.k);
+                    return (
+                      i.s !== v?.s ||
+                      JSON.stringify(i.r) !== JSON.stringify(v?.r)
+                    );
+                  });
+                  return (
+                    <p>
+                      {diff.length
+                        ? diff.map((i: Row) => i.k + " · " + i.t).join(" / ")
+                        : "No status or displayed record changes"}{" "}
+                      since {prev.time}
+                    </p>
+                  );
+                })()}
+              </article>
+            )}
             {history.map((h, i) => (
               <article key={i}>
                 <h3>
@@ -984,13 +1118,14 @@ function App() {
                 importSubs(x);
                 choose("All");
                 remember({});
+                archived("");
                 advise("");
               }}
             />
             <p>
               {subs === people
                 ? "120 fictional profiles, independent of the campaigns."
-                : "Local subscriber import."}{" "}
+                : "Imported audience."}{" "}
               Use pseudonymous IDs only. Only active records qualify for
               outreach.
             </p>
@@ -1149,13 +1284,14 @@ function App() {
             })}
             <p>
               {local
-                ? "Sample decisions stay on this device."
-                : "Imported decisions last for this tab. Export before resetting."}
+                ? "Decisions stay in this tab unless saved."
+                : "Save a version or export before resetting."}
             </p>
             <button
               onClick={() => {
                 record({});
                 remember({});
+                archived("");
               }}
             >
               Clear decisions
@@ -1163,11 +1299,11 @@ function App() {
           </>
         )}
         <footer>
-          InboxIQ　 /　 V2 preview　 ·　 No email is sent. Refresh to clear
-          imported rows.
+          InboxIQ　 /　 V2 preview　 ·　 No email is sent. Refresh clears
+          unsaved edits.
         </footer>
       </main>
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<Account />);

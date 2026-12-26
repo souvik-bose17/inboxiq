@@ -1,0 +1,80 @@
+# InboxIQ V2 | Product and release handbook
+
+26 December 2026 · Owner Souvik Bose · Portfolio pilot · [Live V2](https://inboxiq-v2.vercel.app/) · [Draft PR](https://github.com/souvik-bose17/inboxiq/pull/1)
+
+## Product brief
+
+A lifecycle marketer reviewing a newsletter needs to separate delivery failures from engagement problems, propose one test and return next week to record the outcome. Today this requires moving between ESP reports, DNS checks, a spreadsheet and a writing tool. Our hypothesis is that keeping the evidence and proposed action together shortens that review. No customer interviews, causal lift or adoption figures are asserted here.
+
+**Primary journey** — Import aggregate sends or explore Nilgiri Leaf. Compare two campaigns, check delivery and audience eligibility, edit a draft, accept a test and save a version. After the external experiment, reopen the version, record the observed outcome and save again. Sending, consent collection, list management, autonomous remediation and conversion attribution remain outside the pilot.
+
+| Module | Decision | Acceptance check |
+| --- | --- | --- |
+| Campaigns | Which send needs attention? | Filter, compare and explain a gap. A CSV with 2 unique clicks on 9 deliveries shows 22.22%. Invalid imports keep existing rows. Brevo has a separate sent-campaign report. |
+| Studio | What should change? | Edit a brief, request a draft or use a template, review claims, save and recover the text. A failed request retains an existing draft. |
+| Delivery | Is there a sending problem? | Compare two DNS checks for the same host and selector. Distinguish unknown from failed. With Google configured, query daily Gmail rates and preserve missing days. |
+| Audience | Who qualifies? | Import pseudonymous IDs, inspect recency-based segments and exclude every non-active record. A score never establishes consent. |
+| Growth | How will we know? | Inspect the underlying counts, accept or dismiss a suggestion, log an outcome, export and reopen the version. No automated causal claim. |
+
+## Priorities and tradeoffs
+
+1. **P0** Protect account isolation and recover work. Immutable named saves prevent silent overwrites. Ten slots limit storage. Imported rows are serialized as CSV inside a versioned JSONB document. Segments are recalculated from those rows on open. Sample rows reference the bundled dataset. This design supports replay under current rules. Historical reproducibility across scoring releases needs versioned rules and sample data.
+2. **P1** Make external evidence useful. Report Brevo totals separately because orders and INR revenue cannot be inferred. DNS checks compare visible record changes. Google covers Gmail traffic for authorized domains. Checks are manual. A scheduled job needs secure offline authorization, retry policy, deduplication and a notification preference.
+3. **P1** Measure usage with permission. The account dashboard uses a security-invoker SQL view over opted-in event names. Analysts can run the cohort queries with appropriate database access.
+4. **P2** Validate demand before adding other ESPs, automatic imports or paid inference. Prioritize reliability over expanding provider count.
+
+## Measurement plan
+
+The proposed north star is weekly accounts recording an experiment outcome following a review. Outcome events are not currently instrumented. Do not estimate this metric from copies or version counts. The available activation proxy is first successful AI generation after first observed activity. It omits template users. Use supabase/analysis.sql to inspect activation lag and mature day-seven return cohorts. First seen is the first synced event, which can follow signup.
+
+| Event | Trigger | Interpretation |
+| --- | --- | --- |
+| Campaigns, Studio, Delivery, Audience, Growth | Navigation click | Includes repeat visits. Initial page load is excluded. |
+| Generated | Successful AI result | Draft or plan. Count excludes failed attempts. |
+| Copied | Clipboard success | May include local templates. |
+
+The saved workspace panel shows rolling 30-day event counts, distinct UTC days, generations and daily breakdown. Sharing starts off. Local counters are independent. Proposed pilot gates are zero cross-account access, zero secret disclosures, successful reopen after reload, and at least four of five moderated participants completing the core journey unaided. These are targets. Recruit marketers with permission to use fictional data. Ask them to explain the denominator, missing rates and why a suppressed profile is excluded. Record time, errors and confusion without collecting message content.
+
+## Experiment protocol
+
+Test moving one CTA earlier in the email. Randomize eligible opted-in recipients once, split equally, keep timing, copy, audience criteria and frequency fixed. Pre-register the baseline, minimum useful lift, sample size, attribution window and stopping rule before sending through the ESP. Primary metric is unique clickers divided by delivered emails per arm. Inspect complaint and unsubscribe rates as guardrails. Record both numerators and denominators, dates, exclusions, uncertainty and decision in Observed outcome. Mark inconclusive results as such. A before/after chart alone cannot establish lift.
+
+## Data flow and operating limits
+
+- React and TypeScript run in a Vite bundle on Vercel. Supabase Auth issues magic-link sessions. PostgreSQL enforces account ownership using RLS. A version stores visible edits, selected filters, audience rows, plans, reports and DNS findings. It excludes provider credentials and raw upload files. The 2.8 MB browser limit is lower than the 3 MB SQL limit. Delete removes a version from the active table. The working copy remains until replaced or refreshed. A login change resets the working copy. Save before signing out.
+- Save records are private to the signed-in user under app policies. Database administrators retain operational access. Use only authorized, pseudonymous test data. Existing browser activity and review counters may persist on shared devices. Cloud events and saved versions have no automatic expiry. Define retention, account erasure and incident handling before accepting real customer data.
+- Vercel validates Supabase tokens for generation and Brevo. The selected model receives the brief or summary. Use fictional content only for the Gemini pilot. Imported rows are blocked for Gemini in the applicable UI. The API cannot independently prove content is fictional. Review all outputs. OpenAI and Cloudflare remain optional.
+- Public DNS goes to Cloudflare with Google fallback. DNS findings cannot prove inbox placement. A selector change starts a new comparison. Saved checks include public record text.
+- No third-party keys belong in Git, exported Postman environments, screenshots or chat. A Brevo key may carry broader account permissions than InboxIQ uses. Use an isolated test account, restrict access where supported and revoke the key after testing.
+
+## Provider activation
+
+### Brevo
+
+Sign in to V2 and open Campaigns → Brevo. Enter a dedicated test key directly in the masked field and fetch reports. The server requests the latest 50 sent campaigns in descending order with globalStats. It returns campaign names and selected aggregate counts. It does not retain the key in app storage. The browser clears the field when submitted. Verify the counts against one known send in Brevo and check a no-campaign account. Missing values are shown as a dash. A 403 calls for checking key permissions or IP allowlists. A 429 calls for waiting. Do not disable provider protections. No contact export or send route exists.
+
+### Google Postmaster Tools v2
+
+1. In [Postmaster Tools](https://postmaster.google.com/) add a sending domain you control. Add the exact verification TXT or CNAME issued by Google without replacing existing SPF, DMARC or DKIM records. Verify ownership or obtain access from the verified owner.
+2. Enable the Gmail Postmaster Tools API in the relevant Google Cloud project. Configure the OAuth audience and consent screen. Add the authorized Google account as a test user if required. Create a Web application client with JavaScript origin `https://inboxiq-v2.vercel.app`. Use the public client ID as Vercel production variable `VITE_GOOGLE_CLIENT_ID` and rebuild. No client secret is used by this browser flow.
+3. Open Delivery → Google Postmaster Tools, enter the verified domain, load Google sign-in and authorize read-only traffic access. The browser queries Google's v2 domainStats endpoint for the previous 14 complete UTC dates. The access token is used in memory. Review spam and SPF, DKIM and DMARC rates against the Google UI. Check consent cancellation, 403, no data, missing days and pagination. The internal review flags are 0.1% and 0.3% spam. Low volume can suppress results and data may lag. No estimate is substituted.
+4. Before wider distribution review Google app verification, privacy policy and consent obligations. The public pilot has no background refresh token store.
+
+[Google verification](https://support.google.com/mail/answer/9981691) · [Query contract](https://developers.google.com/workspace/gmail/postmaster/reference/rest/v2/domains.domainStats/query) · [Brevo reference](https://developers.brevo.com/reference/get-email-campaigns)
+
+## Release and rollback
+
+Run npm ci, npm test, npm run build and browser_test.py with Python Playwright and CHROME set. On a fresh Supabase project apply setup.sql then workspaces.sql once. Use test-workspaces.sql to validate identities in a rolled-back transaction. On deployed environments review migration history before applying anything. Never replay initial setup on production.
+
+Run `newman run InboxIQ-Smoke.postman_collection.json` for credential-free checks. An unsigned AI call can return 503 outside the enabled region. A 204 capability response alone cannot validate inference. Keep the separate authenticated generation collection in a private staging environment. Never run paid model requests without budget authorization.
+
+Release gates include desktop and mobile flows, cross-user isolation, explicit save and delete, no credential persistence, failed provider behavior and signed-in checks. Keep the V1 Pages site and V2 deployment independent. If regressions occur restore the previous Vercel deployment and retain the additive SQL schema. If isolation fails revoke app grants immediately, investigate access and follow incident response before restoring service. Review Supabase's leaked-password protection warning before adding password login.
+
+## Verification log · 26 December 2026
+
+- Vercel production deployment dpl_6nME5pYDzmUfWUUNn2kN95EzpkMU reached READY. V1 remained separate.
+- 27 automated checks passed locally. TypeScript and Vite built successfully with non-blocking library directive warnings. Playwright passed at 1440 px and 390 px.
+- Two synthetic database users passed read, insert, immutable version, deletion, aggregate isolation and anonymous denial checks in a rolled-back transaction. Performance advisor reported no issues. Security advisor flagged disabled leaked-password protection.
+- In signed-in production Chrome a fictional draft was saved, recovered after reload with exact text and removed. The list returned to zero. Imported CSV round-trip verification was automated locally.
+- The first Newman run reached the old build during rollout. After the release became ready, all 16 assertions across six production requests passed. Root returned 200, provider HEAD 204, both unsupported GETs 405 and both anonymous POSTs 401. No valid provider key or paid generation was used in the smoke run.
+- Brevo field mapping and Google response parsing were tested using fixtures. Real provider acceptance and scheduled monitoring remain open.
