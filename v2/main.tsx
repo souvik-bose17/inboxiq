@@ -201,7 +201,16 @@ function App() {
     [usage, count] = saved<Row>("usage", {}),
     [sync, toggle] = state(false);
   useEffect(() => {
-    const sub = db?.auth.onAuthStateChange((_, s) => login(!!s));
+    let activeUser: string | undefined;
+    const sub = db?.auth.onAuthStateChange((_, s) => {
+      if (activeUser !== s?.user.id) {
+        toggle(false);
+        msg("");
+        setEmail("");
+      }
+      activeUser = s?.user.id;
+      login(!!s);
+    });
     return () => sub?.data.subscription.unsubscribe();
   }, []);
   function track(action: string) {
@@ -473,7 +482,7 @@ function App() {
                   checked={sync}
                   onChange={() => toggle(!sync)}
                 />{" "}
-                Sync activity counts to Supabase
+                Share future action names and timestamps with Supabase
               </label>
               <button onClick={() => db.auth.signOut()}>Sign out</button>
             </>
@@ -482,7 +491,18 @@ function App() {
               {field("Email", email, setEmail, undefined, "email")}
               <button
                 onClick={async () => {
-                  let r = await db.auth.signInWithOtp({ email });
+                  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+                    msg("Enter a valid email address");
+                    return;
+                  }
+                  if (!["http:", "https:"].includes(location.protocol)) {
+                    msg("Sign in from the hosted app");
+                    return;
+                  }
+                  let r = await db.auth.signInWithOtp({
+                    email: email.trim(),
+                    options: {emailRedirectTo: location.origin + location.pathname},
+                  });
                   msg(r.error?.message || "Check your inbox");
                 }}
               >
@@ -490,7 +510,7 @@ function App() {
               </button>
             </>
           )}
-          <p>{notice}</p>
+          <p role="status">{notice}</p>
         </details>
       </aside>
       <main>
