@@ -1,0 +1,134 @@
+{
+  "info": {
+    "name": "InboxIQ V2 staging",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "draft",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/generate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"mode\": \"draft\", \"brief\": \"Invite active tea readers to try a cold brew guide.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().text).to.be.a(\"string\").and.not.empty;"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "growth",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/generate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"mode\": \"growth\", \"brief\": \"Invite active tea readers to try a cold brew guide.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().text).to.be.a(\"string\").and.not.empty;"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "invalid",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/generate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"mode\": \"invalid\", \"brief\": \"Invite active tea readers to try a cold brew guide.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "anonymous",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/generate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"mode\": \"anonymous\", \"brief\": \"Invite active tea readers to try a cold brew guide.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

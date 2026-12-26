@@ -1,0 +1,1036 @@
+import React, { useState as state, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ChartNoAxesCombined,
+  PenLine,
+  ShieldCheck,
+  Users,
+  FlaskConical,
+  Mail,
+  ArrowRight,
+  Upload,
+  Download,
+  ArrowUpRight,
+} from "lucide-react";
+import { createClient } from "@supabase/supabase-js";
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+} from "recharts";
+import sample from "./sample-campaigns.json";
+import IQ from "./engine.js";
+import DNS from "./domain.js";
+import {
+  campaignFields,
+  audienceFields,
+  readCSV,
+  weekly,
+  segment,
+  ratio,
+  pct,
+  sum,
+  type Row,
+} from "./logic";
+import "./style.css";
+const db =
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY
+    ? createClient(
+        import.meta.env.VITE_SUPABASE_URL,
+        import.meta.env.VITE_SUPABASE_ANON_KEY,
+      )
+    : null;
+const pages = ["Campaigns", "Studio", "Delivery", "Audience", "Growth"];
+const icons = [ChartNoAxesCombined, PenLine, ShieldCheck, Users, FlaskConical];
+const campaigns: Row[] = sample.campaigns.map((c, i) => ({
+  ...c,
+  type: ["Promotion", "Newsletter", "Lifecycle"][i % 3],
+  opens: c.id === "c11" ? null : c.opens,
+  bounces: c.sent ? Math.floor((c.sent - c.delivered) * 0.8) : null,
+  complaints: c.sent ? i % 5 : null,
+}));
+const people = Array.from({ length: 120 }, (_, i) => ({
+  id: "NL-" + (1000 + i),
+  age_days: i < 6 ? 7 : 180,
+  status: i % 11 ? "active" : "suppressed",
+  last_click_days: i % 17 ? (i < 6 ? 2 : i % 97) : null,
+  clicks_90d: i % 17 && i % 97 < 90 ? (i % 9) + 1 : 0,
+  orders_90d: i % 4 ? 0 : 2,
+}));
+const fmt = (x: number) =>
+  x.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+function saved<T>(key: string, init: T) {
+  const [v, set] = state<T>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? "null") ?? init;
+    } catch {
+      return init;
+    }
+  });
+  return [
+    v,
+    (x: T) => {
+      set(x);
+      try {
+        localStorage.setItem(key, JSON.stringify(x));
+      } catch {}
+    },
+  ] as const;
+}
+function download(name: string, text: string) {
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function Import({
+  aud = false,
+  apply,
+}: {
+  aud?: boolean;
+  apply: (rows: Row[]) => void;
+}) {
+  const [error, set] = state("");
+  return (
+    <>
+      <div className="row">
+        <button
+          onClick={() =>
+            download(
+              "template.csv",
+              (aud ? audienceFields : campaignFields) +
+                "\n" +
+                (aud
+                  ? "A1,active,180,50,2,0"
+                  : "Spring,2026-03-01,1000,980,400,40,5,100,1,10,0,Promotion"),
+            )
+          }
+        >
+          <Download /> Template
+        </button>
+        <label className="btn">
+          <Upload /> Import CSV
+          <input
+            type="file"
+            accept=".csv"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              try {
+                if (f.size > 2000000) throw Error("Limit 2 MB");
+                apply(readCSV(await f.text(), aud));
+                set("");
+              } catch (x) {
+                set(String(x));
+              }
+            }}
+          />
+        </label>
+        <button
+          onClick={() => {
+            apply(aud ? people : campaigns);
+            set("");
+          }}
+        >
+          Reset
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+function KPI({ pairs }: { pairs: any[][] }) {
+  return (
+    <div className="stats">
+      {pairs.map(([k, v]) => (
+        <article key={k}>
+          <small>{k}</small>
+          <strong>{v}</strong>
+        </article>
+      ))}
+    </div>
+  );
+}
+function field(
+  k: string,
+  v: string,
+  set: (s: string) => void,
+  opts?: string[],
+  type = "text",
+) {
+  return (
+    <label>
+      {k}
+      {opts ? (
+        <select value={v} onChange={(e) => set(e.target.value)}>
+          {opts.map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+      ) : (
+        <input
+          type={type}
+          value={v}
+          maxLength={300}
+          onChange={(e) => set(e.target.value)}
+        />
+      )}
+    </label>
+  );
+}
+function App() {
+  const [page, go] = state(0),
+    [rows, load] = state(campaigns),
+    [subs, importSubs] = state<Row[]>(people),
+    [picked, pick] = state("c07"),
+    [start, from] = state(""),
+    [end, to] = state(""),
+    [type, filter] = state("All"),
+    [status, show] = state("All"),
+    [against, compare] = state(""),
+    [group, choose] = state("All");
+  const [email, setEmail] = state(""),
+    [logged, login] = state(false),
+    [notice, msg] = state(""),
+    [usage, count] = saved<Row>("usage", {}),
+    [sync, toggle] = state(false);
+  useEffect(() => {
+    const sub = db?.auth.onAuthStateChange((_, s) => login(!!s));
+    return () => sub?.data.subscription.unsubscribe();
+  }, []);
+  function track(action: string) {
+    count({ ...usage, [action]: (usage[action] || 0) + 1 });
+    if (sync && logged)
+      db?.from("events")
+        .insert({ action })
+        .then(({ error }) => {
+          if (error) msg("Sync failed");
+        });
+  }
+  function nav(i: number) {
+    go(i);
+    track(pages[i]);
+    window.scrollTo(0, 0);
+  }
+  const filtered = rows.filter(
+    (x) =>
+      (!start || x.sent_at >= start) &&
+      (!end || (x.sent_at && x.sent_at <= end)) &&
+      (type === "All" || x.type === type) &&
+      (status === "All" || x.status === status),
+  );
+  const sent = filtered
+    .filter(IQ.ran)
+    .sort((a, b) => a.sent_at.localeCompare(b.sent_at));
+  const ranked = IQ.ranked(sent),
+    top = ranked[0],
+    c = filtered.find((x) => x.id === picked) || top?.c || filtered[0],
+    other =
+      sent.find((x) => x.id === against && x !== c) ||
+      sent.find((x) => x !== c);
+  const d = c ? IQ.diagnose(c, sent) : null;
+  const total = sum(sent, "delivered"),
+    rev = sum(sent, "revenue");
+  const seg = subs.map(segment),
+    groups = Array.from(new Set(seg.map((x) => x.group))),
+    members = seg.filter((x) => group === "All" || group === x.group);
+  const sampleMode = rows === campaigns;
+  const [domain, setDomain] = state(""),
+    [selector, setSel] = state(""),
+    [history, save] = saved<Row[]>("checks", []),
+    [busy, wait] = state(false),
+    [error, err] = state("");
+  async function check() {
+    const host = DNS.clean(domain);
+    if (!host || !/^([\w-]{1,63})?$/.test(selector))
+      return err("Check the domain and selector.");
+    wait(true);
+    err("");
+    try {
+      const res = await DNS.check(host, selector);
+      if (res.missing) err("Domain not found");
+      else
+        save(
+          [
+            { host, time: new Date().toLocaleString(), items: res.items },
+            ...history,
+          ].slice(0, 12),
+        );
+    } catch {
+      err("DNS unavailable. Retry later.");
+    } finally {
+      wait(false);
+    }
+  }
+  const [form, edit] = state<Row>({}),
+    [draft, write] = state(""),
+    [source, tag] = state(""),
+    [thinking, think] = state(false),
+    [growth, advise] = state(""),
+    [rating, rate] = state("");
+  const base: Row = {
+    Goal: c?.goal || "",
+    Audience: c?.audience || "",
+    Subject: c?.subject || "",
+    Tone: "Friendly",
+    Brand: "Nilgiri Leaf",
+    Offer: "",
+    CTA: "Explore the collection",
+    Brief: c?.brief || "",
+    Instruction: "",
+  };
+  const brief = { ...base, ...form };
+  const [reviews, review] = saved<Row>("reviews", {});
+  async function generate(mode: string, input: string) {
+    think(true);
+    try {
+      const token = (await db?.auth.getSession())?.data.session?.access_token;
+      if (!token) throw Error();
+      const r = await fetch("/api/generate", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ mode, brief: input }),
+        signal: AbortSignal.timeout(25000),
+      });
+      const j = await r.json();
+      if (!r.ok || typeof j.text !== "string" || !j.text.trim()) throw Error();
+      if (mode === "draft") {
+        write(j.text);
+        tag("OpenAI • review before use");
+      } else advise(j.text);
+      track("Generated");
+    } catch {
+      if (mode === "draft") template("AI unavailable • local template");
+      else advise("AI unavailable. Use the evidence cards below.");
+    } finally {
+      think(false);
+    }
+  }
+  function template(label: string) {
+    const f = IQ.fallback(
+      brief,
+      d?.key,
+      c?.subject === brief.Subject ? c?.saved : null,
+    );
+    write(
+      [
+        ...f.subjectLines,
+        "Preview • " + f.previewText,
+        "Hi there,",
+        brief.Brief,
+        brief.Offer,
+        brief.CTA,
+        brief.Brand,
+        "Editing notes",
+        ...f.contentSuggestions,
+        f.experiment,
+        f.rationale,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    );
+    tag(label);
+  }
+  const wk = weekly(sent);
+  const lastDate = Date.parse(wk.at(-1)?.sent_at || "");
+  const previous = sent.filter((r) => {
+    const days = (lastDate - Date.parse(r.sent_at)) / 86400000;
+    return days >= 7 && days < 14;
+  });
+  const cool = seg.filter((x) => x.group === "Cooling").length;
+  const evidence =
+    "Latest 7 days ending " +
+    (wk.at(-1)?.sent_at || "—") +
+    " • " +
+    wk.length +
+    " sends • " +
+    fmt(sum(wk, "delivered")) +
+    " delivered • " +
+    ratio(wk, "clicks") +
+    " CTR • ₹" +
+    fmt(sum(wk, "revenue")) +
+    " revenue • Previous 7 days CTR " +
+    ratio(previous, "clicks");
+  const tasks: Row[] = [
+    ...(history[0]?.items
+      .filter((i: Row) => ["bad", "warn"].includes(i.s))
+      .map((i: Row) => ({
+        id: history[0].host + i.k,
+        title: i.t,
+        proof: history[0].host,
+        step: i.a,
+        metric: "Repeat the DNS check after review",
+        weight: 5,
+      })) || []),
+    ...ranked
+      .slice(0, 4)
+      .map(({ c: x, d: y }: any) => ({
+        id: "campaign-" + x.id,
+        title: x.name,
+        proof: y.why,
+        step: y.a[0],
+        metric:
+          y.key === "list"
+            ? "Delivery rate"
+            : y.key === "page"
+              ? "Conversions per delivery"
+              : "Clicks per delivery",
+        weight: 4,
+        extra: y.size,
+      })),
+    ...(cool
+      ? [
+          {
+            title: "Re-engage cooling readers",
+            proof: cool + " opted-in records last clicked 31–60 days ago",
+            step: "Test a preference reminder against the regular email. Recheck consent before sending.",
+            metric: "Clicks per delivery",
+            weight: 3,
+          },
+        ]
+      : []),
+    ...(sent.length
+      ? [
+          {
+            title: "Test send time",
+            proof:
+              sent.length + " sent campaigns in view. Timing effect unknown.",
+            step: "Randomly split eligible readers between 9 am and 4 pm in their local time. Keep copy fixed.",
+            metric: "Clicks per delivery",
+            weight: 2,
+          },
+        ]
+      : []),
+  ];
+  const [plans, record] = saved<Row>("plans", {}),
+    [temp, remember] = state<Row>({});
+  const local = sampleMode && subs === people;
+  const plan = local ? plans : temp;
+  const [copy, done] = state("");
+  const summary = [
+    subs === people ? "Fictional audience" : "Imported audience",
+    sampleMode ? "Sample campaigns" : "Imported campaigns",
+    evidence,
+    "Across the current filters",
+    ...tasks.map((t) =>
+      [
+        t.title,
+        t.proof,
+        t.step,
+        t.metric,
+        plan[t.id || t.title]?.status,
+        plan[t.id || t.title]?.outcome,
+      ].join(" • "),
+    ),
+  ].join("\n\n");
+  return (
+    <div className="frame">
+      <aside>
+        <h2>
+          <Mail /> InboxIQ
+        </h2>
+        <small>WORKSPACE</small>
+        <nav>
+          {pages.map((p, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={p}
+                className={i === page ? "active" : ""}
+                onClick={() => nav(i)}
+              >
+                <Icon />
+                {p}
+              </button>
+            );
+          })}
+        </nav>
+        <details>
+          <summary>Workspace settings</summary>
+          <p>Local activity since first use</p>
+          {Object.entries(usage).map(([k, v]) => (
+            <p key={k}>
+              {k} · {v}
+            </p>
+          ))}
+          <button onClick={() => count({})}>Reset activity</button>
+          {!db ? (
+            <p>Offline edition • AI and account sync disabled</p>
+          ) : logged ? (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={sync}
+                  onChange={() => toggle(!sync)}
+                />{" "}
+                Sync activity counts to Supabase
+              </label>
+              <button onClick={() => db.auth.signOut()}>Sign out</button>
+            </>
+          ) : (
+            <>
+              {field("Email", email, setEmail, undefined, "email")}
+              <button
+                onClick={async () => {
+                  let r = await db.auth.signInWithOtp({ email });
+                  msg(r.error?.message || "Check your inbox");
+                }}
+              >
+                Email sign-in link
+              </button>
+            </>
+          )}
+          <p>{notice}</p>
+        </details>
+      </aside>
+      <main>
+        <header>
+          <span>Workspace　 /　 {pages[page]}</span>
+          <b>
+            {sampleMode ? "Nilgiri Leaf · Sample" : "Local import"}　 /　 INR
+          </b>
+        </header>
+        <h1>
+          {
+            [
+              "Campaign intelligence",
+              "Email studio",
+              "Deliverability",
+              "Audience intelligence",
+              "Growth lab",
+            ][page]
+          }
+        </h1>
+        <p>
+          {
+            [
+              "Find where engagement drops and decide what to test next.",
+              "Turn a campaign brief into an editable email.",
+              "Review sending signals and public DNS records.",
+              "Explore engagement by recency, clicks and purchases.",
+              "Review the evidence, run a test and record the result.",
+            ][page]
+          }
+        </p>
+        {page === 0 && (
+          <>
+            <Import
+              apply={(r) => {
+                load(r);
+                from("");
+                to("");
+                filter("All");
+                show("All");
+                pick("");
+                tag("");
+                done("");
+                edit({ Brand: r === campaigns ? "Nilgiri Leaf" : "" });
+                write("");
+                advise("");
+                remember({});
+              }}
+            />
+            <div className="row">
+              {field("From", start, from, undefined, "date")}
+              {field("Until", end, to, undefined, "date")}
+              {field("Type", type, filter, [
+                "All",
+                ...new Set(rows.map((x) => x.type)),
+              ])}
+              {field("Status", status, show, ["All", "Sent", "Draft"])}
+            </div>
+            <KPI
+              pairs={[
+                ["Delivered", fmt(total)],
+                ["Click rate", ratio(sent, "clicks")],
+                ["Order rate", ratio(sent, "conversions")],
+                ["Revenue", "₹" + fmt(rev)],
+              ]}
+            />
+            <div className="split">
+              <article>
+                <h3>Click rate by send</h3>
+                {sent.length ? (
+                  <ResponsiveContainer width="100%" height={190}>
+                    <AreaChart
+                      data={sent.map((x) => ({
+                        date: x.sent_at.slice(5),
+                        CTR: +((x.clicks * 100) / x.delivered).toFixed(2),
+                      }))}
+                    >
+                      <CartesianGrid vertical={false} stroke="#edf0ef" />
+                      <XAxis dataKey="date" fontSize={11} />
+                      <YAxis width={38} unit="%" fontSize={11} />
+                      <Tooltip />
+                      <Area
+                        dataKey="CTR"
+                        stroke="#087969"
+                        strokeWidth={3}
+                        fill="#bbebda"
+                        dot
+                        isAnimationActive={false}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p>No sends in view</p>
+                )}
+              </article>
+              <article className="dark">
+                <small>PRIORITY REVIEW</small>
+                <h2>{top?.c.name || "No priority flagged"}</h2>
+                <p>{top?.d.why || "Compare more sent campaigns."}</p>
+                {top && (
+                  <button
+                    onClick={() => {
+                      pick(top.c.id);
+                      document.getElementById("detail")?.scrollIntoView();
+                    }}
+                  >
+                    Review campaign <ArrowUpRight />
+                  </button>
+                )}
+              </article>
+            </div>
+            <article>
+              <h3>Campaigns · {filtered.length}</h3>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "Campaign",
+                        "Sent",
+                        "Delivered",
+                        "Open",
+                        "CTR",
+                        "Order rate",
+                        "₹ / delivered",
+                      ].map((x) => (
+                        <th key={x}>{x}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((x) => (
+                      <tr key={x.id} className={x === c ? "chosen" : ""}>
+                        <td>
+                          <button
+                            onClick={() => {
+                              pick(x.id);
+                              document
+                                .getElementById("detail")
+                                ?.scrollIntoView();
+                            }}
+                          >
+                            {x.name}
+                          </button>
+                        </td>
+                        <td>{x.sent_at || "Draft"}</td>
+                        <td>{x.delivered ?? "—"}</td>
+                        <td>{ratio([x], "opens")}</td>
+                        <td>{ratio([x], "clicks")}</td>
+                        <td>{ratio([x], "conversions")}</td>
+                        <td>
+                          {x.delivered
+                            ? (x.revenue / x.delivered).toFixed(2)
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Unique opens, unique clicks and orders use delivered mail as
+                denominator. Open tracking is approximate. Missing values show
+                —. CSV files stay in this tab.
+              </p>
+            </article>
+            {c && (
+              <article id="detail">
+                <h2>{c.name}</h2>
+                <h3>{d.h}</h3>
+                <p>
+                  {d.why} {d.no}
+                </p>
+                {d.a.map((x: string) => (
+                  <p key={x}>{x}</p>
+                ))}
+                {other && c.delivered && (
+                  <>
+                    {field(
+                      "Compare CTR with",
+                      other.name,
+                      (n) => compare(sent.find((x) => x.name === n)?.id),
+                      sent.filter((x) => x !== c).map((x) => x.name),
+                    )}
+                    <h3>
+                      {ratio([c], "clicks")} vs {ratio([other], "clicks")}
+                    </h3>
+                  </>
+                )}
+                <button
+                  className="primary"
+                  onClick={() => {
+                    edit({ Brand: sampleMode ? "Nilgiri Leaf" : "" });
+                    write("");
+                    rate("");
+                    tag("");
+                    done("");
+                    nav(1);
+                  }}
+                >
+                  Start a new draft <ArrowRight />
+                </button>
+              </article>
+            )}
+          </>
+        )}
+        {page === 1 && (
+          <div className="split">
+            <article>
+              <h3>Campaign brief</h3>
+              {Object.keys(base).map((k) => (
+                <React.Fragment key={k}>
+                  {field(k, brief[k], (v) => edit({ ...brief, [k]: v }))}
+                </React.Fragment>
+              ))}
+              <p>
+                Use non-personal copy only. OpenAI receives the fields above
+                when you choose Generate. The local template uses saved sample
+                lines or fill-in prompts.
+              </p>
+              <div className="row">
+                <button
+                  disabled={thinking}
+                  onClick={() => template("Local template")}
+                >
+                  Use template
+                </button>
+                <button
+                  className="primary"
+                  disabled={!logged || thinking || !brief.Brief}
+                  onClick={() => generate("draft", JSON.stringify(brief))}
+                >
+                  {thinking
+                    ? "Writing…"
+                    : logged
+                      ? "Generate with OpenAI"
+                      : "Sign in for AI"}
+                </button>
+              </div>
+            </article>
+            <article>
+              <h3>Editable draft</h3>
+              <p>{source}</p>
+              <textarea
+                aria-label="Editable draft"
+                rows={19}
+                value={draft}
+                onChange={(e) => {
+                  write(e.target.value);
+                  done("");
+                }}
+              />
+              <p>
+                Brief readiness ·{" "}
+                {
+                  [
+                    brief.Goal,
+                    brief.Audience,
+                    brief.Subject,
+                    brief.CTA,
+                    brief.Brief,
+                  ].filter((v) => v.trim()).length
+                }
+                /5 fields filled. No performance prediction.
+              </p>
+              <p>
+                Subject checklist ·{" "}
+                {IQ.checkSubject(brief.Subject)
+                  .map((x: any) => x[1])
+                  .join(" • ")}
+              </p>
+              {field("Your review", rating, rate, [
+                "",
+                "Useful",
+                "Needs editing",
+                "Off brand",
+                "Unsupported claim",
+              ])}
+              <button
+                disabled={!rating || !draft}
+                onClick={() => {
+                  review({ ...reviews, [rating]: (reviews[rating] || 0) + 1 });
+                  rate("");
+                }}
+              >
+                Record review
+              </button>
+              <p>
+                {Object.entries(reviews)
+                  .map(([k, v]) => k + " · " + v)
+                  .join(" / ")}
+              </p>
+              <button
+                disabled={!draft}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(draft);
+                    done("Copied");
+                    track("Copied");
+                  } catch {
+                    done("Select text above and copy manually");
+                  }
+                }}
+              >
+                Copy draft
+              </button>{" "}
+              {copy}
+            </article>
+          </div>
+        )}
+        {page === 2 && (
+          <>
+            <KPI
+              pairs={[
+                ["Delivery", ratio(sent, "delivered", "sent")],
+                ["Bounce / sent", ratio(sent, "bounces", "sent")],
+                ["Complaint / delivered", ratio(sent, "complaints")],
+                ["Unsubscribe", ratio(sent, "unsubscribes")],
+              ]}
+            />
+            <p>
+              Current campaign filters apply. Rates exclude rows missing that
+              metric. Demo bounce and complaint counts are synthetic.
+            </p>
+            <article>
+              <h3>Check a sending domain</h3>
+              <div className="row">
+                {field("Domain", domain, setDomain)}
+                {field("DKIM selector (optional)", selector, setSel)}
+                <button className="primary" disabled={busy} onClick={check}>
+                  {busy ? "Checking…" : "Check records"}
+                </button>
+              </div>
+              <p>
+                Queries Cloudflare DNS with Google as fallback. Last 12 checks
+                stay on this device. Record checks cannot determine reputation
+                or inbox placement. SPF lookup counts are estimates.
+              </p>
+              <p role="alert">{error}</p>
+            </article>
+            {history.map((h, i) => (
+              <article key={i}>
+                <h3>
+                  {h.host} · {h.time}
+                </h3>
+                {h.items.map((x: Row) => (
+                  <details key={x.k}>
+                    <summary>
+                      {x.k} · {x.t}
+                    </summary>
+                    <p>
+                      {x.p} {x.a}
+                    </p>
+                    <code>{x.r?.join(" ")}</code>
+                  </details>
+                ))}
+              </article>
+            ))}
+            <button onClick={() => save([])}>Clear history</button>
+          </>
+        )}
+        {page === 3 && (
+          <>
+            <Import
+              aud
+              apply={(x) => {
+                importSubs(x);
+                choose("All");
+                remember({});
+                advise("");
+              }}
+            />
+            <p>
+              {subs === people
+                ? "120 fictional profiles, independent of the campaigns."
+                : "Local subscriber import."}{" "}
+              Use pseudonymous IDs only. Only active records qualify for
+              outreach.
+            </p>
+            <div className="stats">
+              {groups.map((g) => (
+                <article key={g}>
+                  <button onClick={() => choose(g)}>{g}</button>
+                  <strong>{seg.filter((x) => x.group === g).length}</strong>
+                </article>
+              ))}
+            </div>
+            <article>
+              {field("Segment", group, choose, ["All", ...groups])}
+              <p>
+                Score out of 100 combines last click (40 within 14 days, 25
+                within 30, 10 within 60), 5 per click and 15 per order (each
+                capped at 30). Inactive means over 60 days without a click and
+                no recent order. This is a rule of thumb for churn risk.
+              </p>
+              <p>
+                {group === "Cooling"
+                  ? "Test one preference reminder."
+                  : group === "Inactive"
+                    ? "Review consent and reduce frequency."
+                    : group === "Excluded"
+                      ? "Do not contact these profiles."
+                      : "Check consent and recency before selecting an audience."}
+              </p>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "ID",
+                        "Status",
+                        "Last click (days)",
+                        "Clicks · 90d",
+                        "Orders · 90d",
+                        "Score",
+                        "Segment",
+                      ].map((k) => (
+                        <th key={k}>{k}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((x) => (
+                      <tr key={x.id}>
+                        {[
+                          x.id,
+                          x.status,
+                          x.last_click_days ?? "—",
+                          x.clicks_90d,
+                          x.orders_90d,
+                          x.score,
+                          x.group,
+                        ].map((v, i) => (
+                          <td key={i}>{v}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </>
+        )}
+        {page === 4 && (
+          <>
+            <article className="dark">
+              <small>WEEKLY REPORT</small>
+              <h3>{evidence}</h3>
+              <button onClick={() => download("InboxIQ-report.md", summary)}>
+                Export report <Download />
+              </button>
+            </article>
+            <p>
+              {subs === people ? "Sample audience" : "Imported audience"} · DNS
+              issues first, then campaign gaps, engagement and timing. Order
+              estimates are hypothetical. Compare the existing version to one
+              change over a full send cycle. Monitor complaints and
+              unsubscribes.
+            </p>
+            <article>
+              <h3>AI experiment planner</h3>
+              <p>Only this aggregate summary will be submitted to OpenAI.</p>
+              <p>
+                {evidence} · Cooling audience {cool}
+              </p>
+              <button
+                disabled={!logged || thinking || !sent.length}
+                onClick={() =>
+                  generate("growth", evidence + " Cooling audience " + cool)
+                }
+              >
+                {thinking
+                  ? "Preparing…"
+                  : logged
+                    ? "Generate plan"
+                    : "Sign in for AI"}
+              </button>
+              <pre>{growth}</pre>
+            </article>
+            {tasks.map((t, i) => {
+              const key = t.id || t.title;
+              const item = plan[key] || {};
+              function update(k: string, v: string) {
+                (local ? record : remember)({
+                  ...plan,
+                  [key]: { ...item, [k]: v },
+                });
+              }
+              return (
+                <article key={i}>
+                  <small>
+                    #{i + 1}　{t.weight >= 4 ? "REVIEW FIRST" : "EXPERIMENT"}
+                  </small>
+                  <h3>{t.title}</h3>
+                  <p>
+                    {t.proof} {t.extra}
+                  </p>
+                  <b>{t.step}</b>
+                  <p>Measure · {t.metric}</p>
+                  <div className="row">
+                    {field(
+                      "Stage",
+                      item.status || "New",
+                      (v) => update("status", v),
+                      [
+                        "New",
+                        "Accepted",
+                        "In progress",
+                        "Completed",
+                        "Dismissed",
+                      ],
+                    )}
+                    {field("Observed outcome", item.outcome || "", (v) =>
+                      update("outcome", v),
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+            <p>
+              {local
+                ? "Sample decisions stay on this device."
+                : "Imported decisions last for this tab. Export before resetting."}
+            </p>
+            <button
+              onClick={() => {
+                record({});
+                remember({});
+              }}
+            >
+              Clear decisions
+            </button>
+          </>
+        )}
+        <footer>
+          InboxIQ　 /　 V2 preview　 ·　 No email is sent. Refresh to clear
+          imported rows.
+        </footer>
+      </main>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
