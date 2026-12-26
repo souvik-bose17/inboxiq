@@ -4,13 +4,18 @@ export default async function handler(req: any, res: any) {
   res.setHeader("Cache-Control", "no-store");
   const fail = (n: number) =>
     res.status(n).json({ error: "Generation unavailable" });
-  if (req.method !== "POST") return fail(405);
+  if (req.method !== "POST" && req.method !== "HEAD") return fail(405);
   const {
     VITE_SUPABASE_URL: url,
     VITE_SUPABASE_ANON_KEY: key,
     OPENAI_API_KEY,
     OPENAI_MODEL,
   } = process.env;
+  const configured = !!(url && key && OPENAI_API_KEY && OPENAI_MODEL);
+  if (req.method === "HEAD") {
+    res.setHeader("X-InboxIQ-AI", configured ? "configured" : "unavailable");
+    return res.status(204).end();
+  }
   if (!url || !key || !OPENAI_API_KEY || !OPENAI_MODEL) return fail(503);
   const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
   if (!token) return fail(401);

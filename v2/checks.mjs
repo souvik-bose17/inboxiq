@@ -85,3 +85,9 @@ test("API fails closed", async () => {
   await handler({ method: "POST", headers: {} }, res);
   assert.ok([401, 503].includes(code));
 });
+test("AI availability does not require a generation or expose a credential", async () => {
+ let code, flag;
+ await handler({method:"HEAD"}, {setHeader(k,v){if(k==="X-InboxIQ-AI")flag=v},status(n){code=n;return this},end(){}});
+ assert.equal(code,204);
+ assert.ok(["configured","unavailable"].includes(flag));
+});

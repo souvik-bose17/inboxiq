@@ -195,6 +195,15 @@ function App() {
     [status, show] = state("All"),
     [against, compare] = state(""),
     [group, choose] = state("All");
+  const [aiReady, setAiReady] = state(false);
+  useEffect(() => {
+    if (!db || !/^https?:$/.test(location.protocol)) return;
+    const controller = new AbortController();
+    fetch("/api/generate", {method:"HEAD", signal:controller.signal, cache:"no-store"})
+      .then(r=>setAiReady(r.status===204 && r.headers.get("X-InboxIQ-AI")==="configured"))
+      .catch(()=>setAiReady(false));
+    return ()=>controller.abort();
+  }, []);
   const [email, setEmail] = state(""),
     [logged, login] = state(false),
     [notice, msg] = state(""),
@@ -740,10 +749,10 @@ function App() {
                 </button>
                 <button
                   className="primary"
-                  disabled={!logged || thinking || !brief.Brief}
+                  disabled={!aiReady || !logged || thinking || !brief.Brief}
                   onClick={() => generate("draft", JSON.stringify(brief))}
                 >
-                  {thinking
+                  {!aiReady ? "AI unavailable" : thinking
                     ? "Writing…"
                     : logged
                       ? "Generate with OpenAI"
@@ -977,12 +986,12 @@ function App() {
                 {evidence} · Cooling audience {cool}
               </p>
               <button
-                disabled={!logged || thinking || !sent.length}
+                disabled={!aiReady || !logged || thinking || !sent.length}
                 onClick={() =>
                   generate("growth", evidence + " Cooling audience " + cool)
                 }
               >
-                {thinking
+                {!aiReady ? "AI unavailable" : thinking
                   ? "Preparing…"
                   : logged
                     ? "Generate plan"
