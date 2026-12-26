@@ -233,3 +233,31 @@ test("OpenAI simulated response", async (t) => {
     "One test",
   );
 });
+
+import { validateCopy } from "./api/generate.ts";
+test("unsupported strainer claim gets rejected", () => {
+  assert.throws(() =>
+    validateCopy("draft", "Tea bottle", "A bottle with a built-in strainer"),
+  );
+  assert.equal(
+    validateCopy(
+      "draft",
+      "Tea bottle with a strainer",
+      "A bottle with a strainer",
+    ),
+    "A bottle with a strainer",
+  );
+});
+test("delivery volume cannot be relabelled as a subscriber count", () => {
+  assert.throws(() =>
+    validateCopy(
+      "growth",
+      "24,690 delivered",
+      "Send to 24690 unique subscribers",
+    ),
+  );
+  assert.equal(
+    validateCopy("growth", "24,690 delivered", "24,690 deliveries"),
+    "24,690 deliveries",
+  );
+});
