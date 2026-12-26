@@ -25,7 +25,7 @@ with sync_playwright() as p:
   click('Audience');click('Excluded');assert 'active' not in t.locator('tbody').inner_text()
   verify()
   click('Growth')
-  t.locator('select').first.select_option('Accepted')
+  t.get_by_label('Stage').first.select_option('Accepted')
   with t.expect_download() as dl:click('Export report')
   assert 'Accepted' in dl.value.path().read_text()
   verify()

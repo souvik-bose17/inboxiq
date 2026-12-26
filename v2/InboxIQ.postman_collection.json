@@ -21,7 +21,7 @@
         "url": "{{baseUrl}}/api/generate",
         "body": {
           "mode": "raw",
-          "raw": "{\"mode\": \"draft\", \"brief\": \"Invite active tea readers to try a cold brew guide.\"}"
+          "raw": "{\"mode\": \"draft\", \"brief\": \"Invite active tea readers to try a cold brew guide.\", \"provider\": \"{{provider}}\", \"sampleOnly\": true}"
         }
       },
       "event": [
@@ -54,7 +54,7 @@
         "url": "{{baseUrl}}/api/generate",
         "body": {
           "mode": "raw",
-          "raw": "{\"mode\": \"growth\", \"brief\": \"Invite active tea readers to try a cold brew guide.\"}"
+          "raw": "{\"mode\": \"growth\", \"brief\": \"Invite active tea readers to try a cold brew guide.\", \"provider\": \"{{provider}}\", \"sampleOnly\": true}"
         }
       },
       "event": [
@@ -87,7 +87,7 @@
         "url": "{{baseUrl}}/api/generate",
         "body": {
           "mode": "raw",
-          "raw": "{\"mode\": \"invalid\", \"brief\": \"Invite active tea readers to try a cold brew guide.\"}"
+          "raw": "{\"mode\": \"invalid\", \"brief\": \"Invite active tea readers to try a cold brew guide.\", \"provider\": \"{{provider}}\", \"sampleOnly\": true}"
         }
       },
       "event": [
@@ -115,7 +115,7 @@
         "url": "{{baseUrl}}/api/generate",
         "body": {
           "mode": "raw",
-          "raw": "{\"mode\": \"anonymous\", \"brief\": \"Invite active tea readers to try a cold brew guide.\"}"
+          "raw": "{\"mode\": \"anonymous\", \"brief\": \"Invite active tea readers to try a cold brew guide.\", \"provider\": \"{{provider}}\", \"sampleOnly\": true}"
         }
       },
       "event": [
@@ -129,6 +129,12 @@
           }
         }
       ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "provider",
+      "value": "gemini"
     }
   ]
 }

@@ -195,14 +195,36 @@ function App() {
     [status, show] = state("All"),
     [against, compare] = state(""),
     [group, choose] = state("All");
-  const [aiReady, setAiReady] = state(false);
+  const names: Record<string, string> = {
+    gemini: "Gemini",
+    cloudflare: "Cloudflare Workers AI",
+    openai: "OpenAI",
+  };
+  const [available, setAvailable] = state<string[]>([]),
+    [provider, selectProvider] = state(""),
+    [sampleOnly, confirmSample] = state(false);
+  const aiReady = available.includes(provider);
+  const consentNeeded = provider === "gemini" && !sampleOnly;
   useEffect(() => {
     if (!db || !/^https?:$/.test(location.protocol)) return;
     const controller = new AbortController();
-    fetch("/api/generate", {method:"HEAD", signal:controller.signal, cache:"no-store"})
-      .then(r=>setAiReady(r.status===204 && r.headers.get("X-InboxIQ-AI")==="configured"))
-      .catch(()=>setAiReady(false));
-    return ()=>controller.abort();
+    fetch("/api/generate", {
+      method: "HEAD",
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((r) => {
+        const ready =
+          r.status === 204
+            ? (r.headers.get("X-InboxIQ-Providers") || "")
+                .split(",")
+                .filter((x) => Object.hasOwn(names, x))
+            : [];
+        setAvailable(ready);
+        selectProvider(ready[0] || "");
+      })
+      .catch(() => setAvailable([]));
+    return () => controller.abort();
   }, []);
   const [email, setEmail] = state(""),
     [logged, login] = state(false),
@@ -232,6 +254,7 @@ function App() {
         });
   }
   function nav(i: number) {
+    confirmSample(false);
     go(i);
     track(pages[i]);
     window.scrollTo(0, 0);
@@ -305,7 +328,53 @@ function App() {
   };
   const brief = { ...base, ...form };
   const [reviews, review] = saved<Row>("reviews", {});
+  const providerPicker = (canUseGemini: boolean) => (
+    <div>
+      <label>
+        AI provider
+        <select
+          disabled={thinking || !available.length}
+          value={provider}
+          onChange={(e) => {
+            selectProvider(e.target.value);
+            confirmSample(false);
+          }}
+        >
+          {!available.length && <option value="">No provider connected</option>}
+          {Object.entries(names).map(([id, name]) => (
+            <option key={id} value={id} disabled={!available.includes(id)}>
+              {name}
+              {available.includes(id) ? "" : " · unavailable"}
+            </option>
+          ))}
+        </select>
+      </label>
+      {provider === "gemini" && (
+        <>
+          <p>
+            India pilot · Google may review free-tier inputs and outputs. Use
+            fictional examples only.
+          </p>
+          {canUseGemini ? (
+            <label>
+              <input
+                type="checkbox"
+                checked={sampleOnly}
+                onChange={(e) => confirmSample(e.target.checked)}
+              />{" "}
+              I confirm this example contains only fictional data.
+            </label>
+          ) : (
+            <p>Reset imported data to use Gemini.</p>
+          )}
+        </>
+      )}
+      {aiReady && !logged && <p>Sign in from Workspace settings to use AI.</p>}
+    </div>
+  );
   async function generate(mode: string, input: string) {
+    if (!aiReady || consentNeeded) return;
+    confirmSample(false);
     think(true);
     try {
       const token = (await db?.auth.getSession())?.data.session?.access_token;
@@ -316,19 +385,32 @@ function App() {
           Authorization: "Bearer " + token,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ mode, brief: input }),
+        body: JSON.stringify({
+          mode,
+          brief: input,
+          provider,
+          sampleOnly: provider === "gemini" && sampleOnly,
+        }),
         signal: AbortSignal.timeout(25000),
       });
       const j = await r.json();
-      if (!r.ok || typeof j.text !== "string" || !j.text.trim()) throw Error();
+      if (
+        !r.ok ||
+        j.provider !== provider ||
+        typeof j.text !== "string" ||
+        !j.text.trim()
+      )
+        throw Error();
       if (mode === "draft") {
         write(j.text);
-        tag("OpenAI • review before use");
-      } else advise(j.text);
+        tag(names[provider] + " · " + j.model + " • review before use");
+      } else advise(names[provider] + " · " + j.model + "\n" + j.text);
       track("Generated");
     } catch {
-      if (mode === "draft") template("AI unavailable • local template");
-      else advise("AI unavailable. Use the evidence cards below.");
+      if (mode === "draft") {
+        if (!draft) template("AI unavailable • local template");
+        else tag("Request failed • previous draft retained");
+      } else advise("AI unavailable. Use the evidence cards below.");
     } finally {
       think(false);
     }
@@ -389,22 +471,20 @@ function App() {
         metric: "Repeat the DNS check after review",
         weight: 5,
       })) || []),
-    ...ranked
-      .slice(0, 4)
-      .map(({ c: x, d: y }: any) => ({
-        id: "campaign-" + x.id,
-        title: x.name,
-        proof: y.why,
-        step: y.a[0],
-        metric:
-          y.key === "list"
-            ? "Delivery rate"
-            : y.key === "page"
-              ? "Conversions per delivery"
-              : "Clicks per delivery",
-        weight: 4,
-        extra: y.size,
-      })),
+    ...ranked.slice(0, 4).map(({ c: x, d: y }: any) => ({
+      id: "campaign-" + x.id,
+      title: x.name,
+      proof: y.why,
+      step: y.a[0],
+      metric:
+        y.key === "list"
+          ? "Delivery rate"
+          : y.key === "page"
+            ? "Conversions per delivery"
+            : "Clicks per delivery",
+      weight: 4,
+      extra: y.size,
+    })),
     ...(cool
       ? [
           {
@@ -510,7 +590,9 @@ function App() {
                   }
                   let r = await db.auth.signInWithOtp({
                     email: email.trim(),
-                    options: {emailRedirectTo: location.origin + location.pathname},
+                    options: {
+                      emailRedirectTo: location.origin + location.pathname,
+                    },
                   });
                   msg(r.error?.message || "Check your inbox");
                 }}
@@ -732,14 +814,18 @@ function App() {
               <h3>Campaign brief</h3>
               {Object.keys(base).map((k) => (
                 <React.Fragment key={k}>
-                  {field(k, brief[k], (v) => edit({ ...brief, [k]: v }))}
+                  {field(k, brief[k], (v) => {
+                    confirmSample(false);
+                    edit({ ...brief, [k]: v });
+                  })}
                 </React.Fragment>
               ))}
               <p>
-                Use non-personal copy only. OpenAI receives the fields above
-                when you choose Generate. The local template uses saved sample
-                lines or fill-in prompts.
+                Use non-confidential, non-personal copy only. Only the selected
+                provider receives the fields above when you choose Generate. The
+                local template uses saved sample lines or fill-in prompts.
               </p>
+              {providerPicker(sampleMode)}
               <div className="row">
                 <button
                   disabled={thinking}
@@ -749,14 +835,23 @@ function App() {
                 </button>
                 <button
                   className="primary"
-                  disabled={!aiReady || !logged || thinking || !brief.Brief}
+                  disabled={
+                    !aiReady ||
+                    !logged ||
+                    thinking ||
+                    !brief.Brief ||
+                    consentNeeded ||
+                    (provider === "gemini" && !sampleMode)
+                  }
                   onClick={() => generate("draft", JSON.stringify(brief))}
                 >
-                  {!aiReady ? "AI unavailable" : thinking
-                    ? "Writing…"
-                    : logged
-                      ? "Generate with OpenAI"
-                      : "Sign in for AI"}
+                  {!aiReady
+                    ? "AI unavailable"
+                    : thinking
+                      ? "Writing…"
+                      : logged
+                        ? "Generate with " + names[provider]
+                        : "Sign in for AI"}
                 </button>
               </div>
             </article>
@@ -981,21 +1076,34 @@ function App() {
             </p>
             <article>
               <h3>AI experiment planner</h3>
-              <p>Only this aggregate summary will be submitted to OpenAI.</p>
+              <p>
+                Only this aggregate summary will be submitted to the selected
+                provider.
+              </p>
               <p>
                 {evidence} · Cooling audience {cool}
               </p>
+              {providerPicker(local)}
               <button
-                disabled={!aiReady || !logged || thinking || !sent.length}
+                disabled={
+                  !aiReady ||
+                  !logged ||
+                  thinking ||
+                  !sent.length ||
+                  consentNeeded ||
+                  (provider === "gemini" && !local)
+                }
                 onClick={() =>
                   generate("growth", evidence + " Cooling audience " + cool)
                 }
               >
-                {!aiReady ? "AI unavailable" : thinking
-                  ? "Preparing…"
-                  : logged
-                    ? "Generate plan"
-                    : "Sign in for AI"}
+                {!aiReady
+                  ? "AI unavailable"
+                  : thinking
+                    ? "Preparing…"
+                    : logged
+                      ? "Generate plan"
+                      : "Sign in for AI"}
               </button>
               <pre>{growth}</pre>
             </article>

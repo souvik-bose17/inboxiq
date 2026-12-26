@@ -86,8 +86,150 @@ test("API fails closed", async () => {
   assert.ok([401, 503].includes(code));
 });
 test("AI availability does not require a generation or expose a credential", async () => {
- let code, flag;
- await handler({method:"HEAD"}, {setHeader(k,v){if(k==="X-InboxIQ-AI")flag=v},status(n){code=n;return this},end(){}});
- assert.equal(code,204);
- assert.ok(["configured","unavailable"].includes(flag));
+  let code, flag;
+  await handler(
+    { method: "HEAD" },
+    {
+      setHeader(k, v) {
+        if (k === "X-InboxIQ-AI") flag = v;
+      },
+      status(n) {
+        code = n;
+        return this;
+      },
+      end() {},
+    },
+  );
+  assert.equal(code, 204);
+  assert.ok(["configured", "unavailable"].includes(flag));
+});
+import { enabled, generateText } from "./api/generate.ts";
+function pilot(t) {
+  const before = process.env;
+  process.env = {
+    ...before,
+    VERCEL: "1",
+    GEMINI_API_KEY: "test-google",
+    VITE_SUPABASE_URL: "https://mock.invalid",
+    VITE_SUPABASE_ANON_KEY: "test-only",
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    CLOUDFLARE_AI_TOKEN: "test-worker",
+    OPENAI_API_KEY: "test-openai",
+  };
+  t.after(() => {
+    process.env = before;
+  });
+}
+test("providers require configuration and Gemini pilot location", (t) => {
+  pilot(t);
+  assert.deepEqual(enabled("IN"), ["gemini", "cloudflare", "openai"]);
+  assert.deepEqual(enabled("GB"), ["cloudflare", "openai"]);
+  delete process.env.VITE_SUPABASE_URL;
+  assert.deepEqual(enabled("IN"), []);
+});
+test("missing consent and unknown providers rejected before sending", async (t) => {
+  pilot(t);
+  let code;
+  const res = {
+    setHeader() {},
+    status(c) {
+      code = c;
+      return this;
+    },
+    json() {},
+  };
+  for (const provider of ["gemini", "other", "constructor"]) {
+    await handler(
+      {
+        method: "POST",
+        headers: { authorization: "Bearer demo", "x-vercel-ip-country": "IN" },
+        body: { provider, mode: "draft", brief: "Sample tea" },
+      },
+      res,
+    );
+    assert.equal(code, 400);
+  }
+});
+test("Workers AI handles chat completion format", async (t) => {
+  pilot(t);
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(new URL(url).hostname, "api.cloudflare.com");
+    assert.equal(options.headers.Authorization, "Bearer test-worker");
+    return Response.json({
+      success: true,
+      result: {
+        choices: [
+          { finish_reason: "stop", message: { content: "Try the guide" } },
+        ],
+      },
+    });
+  });
+  assert.equal(
+    (await generateText("cloudflare", "draft", "Sample tea")).text,
+    "Try the guide",
+  );
+});
+test("no cross-provider request on quota exhaustion", async (t) => {
+  pilot(t);
+  const f = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("", { status: 429 }),
+  );
+  await assert.rejects(generateText("cloudflare", "growth", "Sample tea"));
+  assert.equal(f.mock.calls.length, 1);
+});
+test("Gemini SDK request and output with simulated transport", async (t) => {
+  pilot(t);
+  const f = t.mock.method(globalThis, "fetch", async (url, opts) => {
+    const request = new Request(url, opts),
+      body = await request.json();
+    assert.equal(
+      new URL(request.url).hostname,
+      "generativelanguage.googleapis.com",
+    );
+    assert.equal(body.store, false);
+    assert.equal(body.input, "Sample tea");
+    return Response.json({
+      id: "test",
+      status: "completed",
+      model: "gemini-3.5-flash-lite",
+      steps: [
+        {
+          type: "model_output",
+          content: [{ type: "text", text: "Tea sample" }],
+        },
+      ],
+      output_text: "Tea sample",
+    });
+  });
+  assert.equal(
+    (await generateText("gemini", "draft", "Sample tea")).text,
+    "Tea sample",
+  );
+  assert.equal(f.mock.calls.length, 1);
+});
+test("OpenAI simulated response", async (t) => {
+  pilot(t);
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(
+      new URL(new Request(url, opts).url).hostname,
+      "api.openai.com",
+    );
+    return Response.json({
+      status: "completed",
+      object: "response",
+      output: [
+        {
+          type: "message",
+          role: "assistant",
+          content: [{ type: "output_text", text: "One test" }],
+        },
+      ],
+    });
+  });
+  assert.equal(
+    (await generateText("openai", "growth", "Sample tea")).text,
+    "One test",
+  );
 });
