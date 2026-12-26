@@ -28,6 +28,7 @@ Email tools give a small marketing team plenty of numbers and little help decidi
 
 - **The competitor scan changed the pitch.** Email tools already write subject lines and give advice inside reports. The unusual part is choosing between campaigns.
 - **A fallback can mislead.** An early version built subject lines by cutting up the brief, and the results read badly. It was replaced with saved examples for the samples and fill-in templates for everything else, both labelled.
+- **"Working" AI output still needed a product decision.** The first live answers were valid but bland: "the art of cold brew tea" for an email meant to sell bottles. Asking for a line about the goal made them more useful.
 - **Missing data needs a design.** A campaign without open tracking would have shown a 0% open rate. It now says "Not tracked" and uses clicks.
 
 ## Known limits
