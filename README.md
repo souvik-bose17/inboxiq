@@ -2,15 +2,16 @@
 
 **Which email campaign should you fix first?** InboxIQ finds the weak step in each campaign, explains it and helps rewrite the email.
 
-**[Open the live site](https://souvik-bose17.github.io/inboxiq/)** | [Product documents](docs/README.md)
+[![Short preview of InboxIQ. Click to watch the full demo video.](docs/demo-preview.gif)](https://souvik-bose17.github.io/inboxiq/demo.mp4)
 
-![The InboxIQ campaigns page](docs/screenshot-campaigns.png)
+**[Open the live site](https://souvik-bose17.github.io/inboxiq/)** | **[Watch the demo video](https://souvik-bose17.github.io/inboxiq/demo.mp4)** (1 min 11 s, captions, no sound) | [Product documents](docs/README.md)
 
 ## Start here
 
 | If you have | Open |
 |---|---|
-| 1 minute | [The live site](https://souvik-bose17.github.io/inboxiq/). Choose "Start the 1-minute tour" |
+| 1 minute | [The demo video](https://souvik-bose17.github.io/inboxiq/demo.mp4) |
+| 2 minutes | [The live site](https://souvik-bose17.github.io/inboxiq/). Choose "Start the 1-minute tour" |
 | 5 minutes | [Product brief](docs/01-product-brief.md) and [competitor scan](docs/03-competitor-scan.md) |
 | 10 minutes | [PRD](docs/05-prd.md) and [case study](docs/10-case-study-and-retrospective.md) |
 
