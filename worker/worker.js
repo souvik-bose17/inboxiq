@@ -76,10 +76,12 @@ export function messages(b) {
     { role: "system", content: `You help email marketers improve one email. Reply with JSON only, in this shape:
 {"subjectLines":["","",""],"previewText":"","contentSuggestions":["",""],"experiment":"","rationale":""}
 Rules:
-- subjectLines: 4 different lines, each under 50 characters. Use a different angle for each. No emoji, no ALL CAPS, no exclamation marks.
+- subjectLines: 4 different lines, each under 50 characters. Start each with a capital letter, then use normal sentence case. No emoji, no exclamation marks.
+- Give each line a different angle: a specific detail from the brief, the result the reader wants, a question the reader might ask, and the action in the goal. At least two lines must point to the goal, not only the topic.
+- Avoid empty phrases such as "the art of", "mastering", "elevate", "unlock", "discover" and "your guide to".
 - previewText: under 90 characters. It must add something the subject line doesn't say.
 - contentSuggestions: 3 specific changes to this email's content or call to action, each one sentence. Name the actual words or section to change.
-- experiment: one A/B test. Say what changes, what stays the same and which one number decides it.
+- experiment: one A/B test that changes a single thing. Say what changes, what stays the same and which one number decides it. For a subject line test, use clicks per delivered email.
 - rationale: two short sentences on why these suit this audience and goal.
 - Use only facts from the brief. Never invent discounts, prices, dates, numbers, customers or results. Never promise better performance.
 - Write in the language of the brief, in plain words.
@@ -100,10 +102,11 @@ export function checkOutput(raw, brief) {
   const text = (v, max) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "").slice(0, max) : "";
   const list = (v, max, n) => Array.isArray(v) ? [...new Set(v.map(x => text(x, max)).filter(Boolean))].slice(0, n) : [];
   const known = new Set(Object.values(brief).join(" ").match(/\d+/g) || []);
+  const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
   const honest = s => (s.match(/\d+/g) || []).every(n => known.has(n)) && !/guarantee/i.test(s);
   const out = {
-    subjectLines: list(data.subjectLines, 90, 5).filter(honest),
-    previewText: text(data.previewText, 140),
+    subjectLines: list(data.subjectLines, 90, 5).filter(honest).map(capital),
+    previewText: capital(text(data.previewText, 140)),
     contentSuggestions: list(data.contentSuggestions, 400, 3),
     experiment: text(data.experiment, 500),
     rationale: text(data.rationale, 500),
