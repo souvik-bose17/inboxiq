@@ -17,16 +17,20 @@ Both use the exact redirect URL `https://inboxiq-v2.vercel.app/api/sync`. Keep t
 
 ### Brevo
 
-On the Windows computer that ran the private setup, use a separate folder. Review all developer terms personally. If the app already exists, resume there instead of creating a duplicate.
+Open PowerShell on the Windows computer used for the private pilot. From a trusted checkout of this V2 directory, run `node .\InboxIQ-Brevo-Public.mjs --prepare`. It uses the existing Brevo CLI 2.6.2, leaves the private app unchanged and creates a separate project under `$HOME\.inboxiq-public-brevo\inboxiq-public`. If the CLI session has expired, run the helper with `--login`, decline automatic app creation, then repeat preparation. If the CLI reports an existing app without a local project, stop and recover the original directory.
 
-```powershell
-$cli = "$HOME\.inboxiq-brevo-pilot\node_modules\@getbrevo\cli\dist\bin\index.js"
-New-Item -ItemType Directory -Path "$HOME\inboxiq-public-brevo" -ErrorAction Stop
-Set-Location "$HOME\inboxiq-public-brevo"
-node $cli app create --name "InboxIQ Public" --distribution public --redirect-uri https://inboxiq-v2.vercel.app/api/sync
-```
+1. Review Brevo's developer terms personally. Choose OAuth, keep the default directory and decline optional additions. Brevo initially generates default contact and CRM scopes. Do not install or authorize that version.
+2. Verify the upload summary adds only `campaigns.email:read`, removes all defaults, uses public distribution and has the exact /api/sync callback above. Confirm only if correct. The helper checks remote settings and stops before submission.
+3. Run `node .\InboxIQ-Brevo-Public.mjs --status`. Resolve any missing fields in the public app-config.json and repeat preparation if needed. Use accurate contact information, support and privacy URLs. Never use placeholder URLs or personal credentials in review material.
+4. When ready, run `node .\InboxIQ-Brevo-Public.mjs --submit`. Read the certification, confirm only if accurate and complete the form in your browser. Do not repeat an existing submission. Check progress with `--status`. See [Brevo distribution](https://developers.brevo.com/changelog/2026/10/17) and [OAuth](https://developers.brevo.com/docs/oauth-integration-guide).
 
-If login expired, run `node $cli login --browser` and decline automatic app creation. Inside the new app directory, set auth.scopes in app-config.json to only `["campaigns.email:read"]`. Check the callback and public distribution. Complete the required listing, support, privacy and review material. Run `node $cli app upload` and then `node $cli app submit` when authorized for submission. Review [Brevo distribution](https://developers.brevo.com/changelog/2026/10/17) and [OAuth](https://developers.brevo.com/docs/oauth-integration-guide).
+**Suggested review description**
+
+InboxIQ helps workspace owners review the performance of sent email campaigns. Owners explicitly connect Brevo from Integrations → Daily reports. The app reads up to 50 recent sent campaigns and displays campaign names, sends, deliveries, unique clicks and complaints. It keeps the latest report and an encrypted refresh token for daily or manual refresh. Members of a shared workspace can view the report. Only the owner can connect or disconnect. Disconnect removes the stored token and current report. The owner can revoke access in Brevo. The integration does not send email, edit campaigns or import contact lists.
+
+**Reviewer checks**
+
+Use a dedicated test workspace with synthetic campaigns. Confirm the read-only scope, compare campaign results, reload the workspace, wait at least 30 seconds before a manual refresh, then disconnect. Verify any reviewer-access requirements with Brevo before submission. Do not claim a successful external account test until it runs.
 
 Once approved for customer access, set BREVO_PUBLIC_CLIENT_ID and redeploy. Public connections use PKCE S256. Existing private connections keep their original mode. A private owner must disconnect and reconnect to switch modes.
 
