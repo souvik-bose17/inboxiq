@@ -29,6 +29,7 @@ with sync_playwright() as p:
     if action=='updateTicket':
      assert req.post_data_json['status']=='Resolved'
      return route.fulfill(json=dict(result=True))
+    if action=='list' and not req.post_data_json['team']:return route.fulfill(json=dict(items=[dict(provider='hubspot',report=dict(all=11,lead=5,customer=1))]))
     assert req.post_data_json['team']==tid
     return route.fulfill(json=dict(ready=True,owner=True,modes=dict(brevo='private',hubspot='public'),items=[] if not connected else [dict(provider='brevo',mode='private',report=dict(campaigns=[dict(name='Test newsletter',sent=18)]))]))
    if req.method=='HEAD':return route.fulfill(status=204,headers={'X-InboxIQ-Brevo':'configured'})
@@ -55,6 +56,8 @@ with sync_playwright() as p:
   def verify():
    assert not errors,errors
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  page.get_by_text('HubSpot · Contacts',exact=True).wait_for()
+  page.locator('.numbers strong').get_by_text('11',exact=True).wait_for()
   click('Sync monitor')
   page.locator('.log').get_by_text('Sync failed',exact=True).wait_for()
   verify()
@@ -70,6 +73,8 @@ with sync_playwright() as p:
   page.get_by_text('Workspace created.',exact=False).wait_for()
   click('Switch workspace')
   page.get_by_text('Workspaces · Test studio',exact=False).wait_for()
+  page.get_by_text('Test newsletter',exact=True).wait_for()
+  verify()
   click('Studio')
   page.get_by_label('Editable draft').fill('Isolated draft')
   open_panel('Saved versions')

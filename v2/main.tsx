@@ -1,3 +1,6 @@
+import { Live } from "./live";
+import { Build, useFlows, parseFlows } from "./flows";
+import { Workflow, PanelsTopLeft } from "lucide-react";
 import { Spaces, personal, type Space } from "./spaces";
 import { Marketplace } from "./marketplace";
 import { Dashboard, Toolbar } from "./dashboard";
@@ -62,6 +65,8 @@ const pages = [
   "Dashboard",
   "Sync monitor",
   "Tickets",
+  "Automations",
+  "Templates",
 ];
 const icons = [
   ChartNoAxesCombined,
@@ -73,6 +78,8 @@ const icons = [
   LayoutGrid,
   Activity,
   Inbox,
+  Workflow,
+  PanelsTopLeft,
 ];
 const campaigns: Row[] = sample.campaigns.map((c, i) => ({
   ...c,
@@ -777,9 +784,13 @@ function App({
       ].join(" • "),
     ),
   ].join("\n\n");
+  const workflows = useFlows();
+  const [live, setLive] = state(!!owner);
+  const [noticeFlow, announce] = state("");
   function snapshot() {
     return {
       version: 1,
+      workflows: JSON.stringify(workflows.list),
       rows: sampleMode ? null : pack(rows),
       subs: subs === people ? null : pack(subs, true),
       form,
@@ -804,6 +815,8 @@ function App({
   function restore(x: Row) {
     const r = unpack(x),
       f = x.fields;
+    workflows.restore(parseFlows(x.workflows));
+    announce("");
     load(r.rows ?? campaigns);
     importSubs(r.subs ?? people);
     pick(f.picked);
@@ -852,22 +865,32 @@ function App({
         </h2>
         <small>WORKSPACE</small>
         <nav>
-          {[6, 0, 1, 2, 3, 4, 5, 7, ...(monitor.info?.operator ? [8] : [])].map(
-            (i) => {
-              const p = pages[i];
-              const Icon = icons[i];
-              return (
-                <button
-                  key={p}
-                  className={i === page ? "active" : ""}
-                  onClick={() => nav(i)}
-                >
-                  <Icon />
-                  {p}
-                </button>
-              );
-            },
-          )}
+          {[
+            6,
+            0,
+            1,
+            9,
+            3,
+            10,
+            2,
+            4,
+            5,
+            7,
+            ...(monitor.info?.operator ? [8] : []),
+          ].map((i) => {
+            const p = pages[i];
+            const Icon = icons[i];
+            return (
+              <button
+                key={p}
+                className={i === page ? "active" : ""}
+                onClick={() => nav(i)}
+              >
+                <Icon />
+                {p}
+              </button>
+            );
+          })}
         </nav>
         <details id="settings">
           <summary>Workspace settings</summary>
@@ -956,7 +979,47 @@ function App({
             />
           </div>
         )}
-        {page === 6 && (
+        {(page === 9 || page === 10) && (
+          <Build
+            key={page}
+            model={workflows}
+            rows={subs}
+            sample={subs === people}
+            library={page === 10}
+            studio={(text, values) => {
+              if (thinking) {
+                alert("Wait for generation to finish.");
+                return;
+              }
+              if (draft && !confirm("Replace your current Studio draft?"))
+                return;
+              edit(values);
+              write(text);
+              tag("Template · review placeholders");
+              rate("");
+              done("");
+              nav(1);
+            }}
+          />
+        )}
+        {page === 6 && owner && (
+          <div className="row">
+            <button
+              className={live ? "primary" : ""}
+              onClick={() => setLive(true)}
+            >
+              Connected data
+            </button>
+            <button
+              className={!live ? "primary" : ""}
+              onClick={() => setLive(false)}
+            >
+              {sampleMode ? "Sample campaigns" : "Imported campaigns"}
+            </button>
+          </div>
+        )}
+        {page === 6 && live && <Live m={monitor} nav={nav} />}
+        {page === 6 && !live && (
           <Dashboard
             {...props}
             subs={subs}
@@ -1043,6 +1106,7 @@ function App({
               key={revision}
               apply={(r) => {
                 load(r);
+                setLive(false);
                 from("");
                 to("");
                 filter("All");
@@ -1419,11 +1483,19 @@ function App({
         )}
         {page === 3 && (
           <>
+            {noticeFlow && (
+              <button onClick={() => nav(9)}>{noticeFlow} · Automations</button>
+            )}
             <Import
               key={revision}
               aud
               apply={(x) => {
                 importSubs(x);
+                const eligible = x === people ? [] : workflows.list.filter((f) => f.auto);
+                const count = workflows.run(eligible, x, x === people);
+                announce(
+                  eligible.length ? count + " drafts queued for review" : "",
+                );
                 choose("All");
                 remember({});
                 archived("");

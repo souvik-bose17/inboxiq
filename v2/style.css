@@ -982,3 +982,29 @@ div.mini,
     padding: 10px 14px;
   }
 }
+.library {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+.library small {
+  color: #6251ef;
+}
+.rule {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 6px;
+  align-items: end;
+  margin: 10px 0;
+}
+.rule > * {
+  min-width: 0;
+}
+.tile details {
+  margin: 12px 0;
+}
+@media (max-width: 720px) {
+  .rule {
+    grid-template-columns: 1fr 1fr;
+  }
+}
