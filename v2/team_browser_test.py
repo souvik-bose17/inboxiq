@@ -24,6 +24,9 @@ with sync_playwright() as p:
     action=req.post_data_json['action']
     if action=='monitor':
      return route.fulfill(json=dict(ready=True,owner=True,operator=not req.post_data_json['team'],sources=[dict(provider='hubspot',issue='retry',mode='public')],events=[dict(id=1,event='Sync failed',provider='hubspot',happened='2026-12-01T02:00:00Z')]))
+    if action=='audience':
+     assert req.post_data_json['consent'] is True
+     return route.fulfill(json=dict(ok=True,audience=dict(total=1,rows=[dict(id='masked',stage='lead')])))
     if action=='tickets':return route.fulfill(json=dict(result=[dict(id=tid,topic='Privacy',revision=0,created_at='2026-12-01T02:00:00Z')]))
     if action=='ticket':return route.fulfill(json=dict(result=dict(message='Fictional request',reply='tester@example.invalid')))
     if action=='updateTicket':
@@ -58,6 +61,12 @@ with sync_playwright() as p:
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
   page.get_by_text('HubSpot · Contacts',exact=True).wait_for()
   page.locator('.numbers strong').get_by_text('11',exact=True).wait_for()
+  click('Audience')
+  assert page.get_by_role('button',name='Sync HubSpot audience').is_disabled()
+  page.get_by_label('I have permission').check()
+  click('Sync HubSpot audience')
+  page.get_by_text('1 matches in 1 loaded of 1 contacts').wait_for()
+  verify()
   click('Sync monitor')
   page.locator('.log').get_by_text('Sync failed',exact=True).wait_for()
   verify()

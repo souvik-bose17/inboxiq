@@ -1,4 +1,5 @@
 import {
+  createHmac,
   createCipheriv,
   createDecipheriv,
   randomBytes,
@@ -169,7 +170,11 @@ export async function exchange(
   if (typeof refresh !== "string" || !refresh) throw Error("reauthorize");
   return { access: g.access_token as string, refresh: refresh as string };
 }
-export async function report(provider: string, access: string) {
+export async function report(
+  provider: string,
+  access: string,
+  audience?: Data,
+) {
   const signal = AbortSignal.timeout(16000);
   async function get(url: string, body?: Data) {
     const r = await fetch(url, {
@@ -222,8 +227,11 @@ export async function report(provider: string, access: string) {
     const data = await get(
       "https://api.hubapi.com/crm/v3/objects/contacts/search",
       {
-        limit: 1,
-        properties: ["hs_object_id"],
+        limit: audience && stage === "all" ? 200 : 1,
+        properties:
+          audience && stage === "all"
+            ? ["hs_object_id", "lifecyclestage"]
+            : ["hs_object_id"],
         filterGroups:
           stage === "all"
             ? []
@@ -242,6 +250,19 @@ export async function report(provider: string, access: string) {
     );
     if (!Number.isSafeInteger(data.total) || data.total < 0)
       throw Error("retry");
+    if (audience && stage === "all") {
+      audience.total = data.total;
+      const key = randomBytes(32);
+      audience.rows = data.results
+        .slice(0, 200)
+        .map((r: Data) => ({
+          id: createHmac("sha256", key)
+            .update(String(r.id))
+            .digest("hex")
+            .slice(0, 16),
+          stage: String(r.properties?.lifecyclestage || "Unknown").slice(0, 60),
+        }));
+    }
     counts[stage] = data.total;
   }
   return counts;
@@ -261,7 +282,12 @@ async function rpc(op: string, p: Data, endpoint = "iq_job") {
   if (!r.ok) throw Error("storage");
   return r.json();
 }
-export async function syncOne(x: Data, access?: string, run = rpc) {
+export async function syncOne(
+  x: Data,
+  access?: string,
+  run = rpc,
+  audience?: Data,
+) {
   const mark = { id: x.id, lease: x.lease };
   try {
     if (!access) {
@@ -277,7 +303,7 @@ export async function syncOne(x: Data, access?: string, run = rpc) {
         return false;
       access = grant.access;
     }
-    const data = await report(x.provider, access);
+    const data = await report(x.provider, access, audience);
     return await run("complete", { ...mark, report: data });
   } catch (e) {
     const issue =
@@ -477,9 +503,17 @@ export default async function handler(req: any, res: any) {
       )
         return fail(409);
       access = grant.access;
+    } else if (action === "audience") {
+      if (provider !== "hubspot" || req.body.consent !== true) return fail(403);
     } else if (action !== "refresh") return fail(400);
     const job = await rpc("manual", ctx);
     if (!job) return fail(409);
+    if (action === "audience") {
+      const audience = {};
+      return (await syncOne(job, undefined, rpc, audience))
+        ? json({ ok: true, audience })
+        : fail(502);
+    }
     return json({
       ok: await syncOne(job, job.sealed === linked ? access : undefined),
     });

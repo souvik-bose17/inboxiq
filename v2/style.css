@@ -1008,3 +1008,43 @@ div.mini,
     grid-template-columns: 1fr 1fr;
   }
 }
+.node {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 10px;
+  background: #f7f7fa;
+  border: 1px solid #eee;
+  border-radius: 12px;
+}
+.node.current {
+  border-color: #6249ee;
+  background: #f2efff;
+}
+.node small {
+  grid-column: 1/-1;
+}
+.node button:first-child {
+  justify-content: start;
+  cursor: grab;
+  overflow-wrap: anywhere;
+}
+.node button {
+  padding: 9px;
+}
+.mailPreview {
+  margin: 14px auto;
+  padding: 20px;
+  border: 1px solid #ddd;
+  border-radius: 14px;
+}
+.tile fieldset {
+  min-width: 0;
+  border: none;
+  padding: 0;
+  margin-bottom: 16px;
+}
+.tile input[type="color"] {
+  height: 44px;
+}

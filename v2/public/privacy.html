@@ -70,7 +70,7 @@
       <p>
         HubSpot OAuth grants account-level contact read access. With your
         authorization we use three contact searches for totals across all
-        contacts and the lead and customer lifecycle stages. Each search
+        contacts and the lead and customer lifecycle stages. For daily reporting, each search
         requests at most one matching record with its ID. We discard individual
         records and keep only the latest counts, sync status, timestamps and an
         encrypted refresh token tied to the workspace. Members can see the
@@ -82,6 +82,7 @@
         grant. Separate one-time reports in saved versions remain until deleted.
         See the <a href="/hubspot.html">HubSpot guide</a>.
       </p>
+      <p>Separately, workspace owners who confirm permission can request up to 200 contact IDs and lifecycle stages for analysis. The server replaces IDs with temporary identifiers for each request. The audience view is discarded on leaving the page and is not stored in saved versions or used for outreach. Journey settings and draft content can be included in saved versions.</p>
       <h2>Integration monitoring</h2>
       <p>Workspace members can see connection and sync events, including
       provider, time, result and failure category. This history remains after

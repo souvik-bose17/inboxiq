@@ -1,3 +1,6 @@
+import { Measure, CRM } from "./measure";
+import { Journey, parseSeries, useSeries } from "./journeys";
+import { Route, ChartColumn } from "lucide-react";
 import { Live } from "./live";
 import { Build, useFlows, parseFlows } from "./flows";
 import { Workflow, PanelsTopLeft } from "lucide-react";
@@ -67,6 +70,8 @@ const pages = [
   "Tickets",
   "Automations",
   "Templates",
+  "Journeys",
+  "Measurement",
 ];
 const icons = [
   ChartNoAxesCombined,
@@ -80,6 +85,8 @@ const icons = [
   Inbox,
   Workflow,
   PanelsTopLeft,
+  Route,
+  ChartColumn,
 ];
 const campaigns: Row[] = sample.campaigns.map((c, i) => ({
   ...c,
@@ -785,12 +792,14 @@ function App({
     ),
   ].join("\n\n");
   const workflows = useFlows();
+  const series = useSeries();
   const [live, setLive] = state(!!owner);
   const [noticeFlow, announce] = state("");
   function snapshot() {
     return {
       version: 1,
       workflows: JSON.stringify(workflows.list),
+      series: JSON.stringify(series.series),
       rows: sampleMode ? null : pack(rows),
       subs: subs === people ? null : pack(subs, true),
       form,
@@ -815,7 +824,9 @@ function App({
   function restore(x: Row) {
     const r = unpack(x),
       f = x.fields;
+    const parsed = parseSeries(x.series);
     workflows.restore(parseFlows(x.workflows));
+    series.set(parsed);
     announce("");
     load(r.rows ?? campaigns);
     importSubs(r.subs ?? people);
@@ -872,6 +883,8 @@ function App({
             9,
             3,
             10,
+            11,
+            12,
             2,
             4,
             5,
@@ -979,6 +992,27 @@ function App({
             />
           </div>
         )}
+        {page === 6 && series.ready > 0 && (
+          <button onClick={() => nav(11)}>
+            {series.ready} journey steps due
+          </button>
+        )}
+        {page === 11 && (
+          <Journey
+            model={series}
+            open={(text) => {
+              if (thinking || (draft && !confirm("Replace Studio draft?")))
+                return;
+              write(text);
+              tag("Journey draft");
+              rate("");
+              done("");
+              nav(1);
+            }}
+          />
+        )}
+        {page === 12 && <Measure />}
+        {page === 3 && <CRM m={monitor} />}
         {(page === 9 || page === 10) && (
           <Build
             key={page}
@@ -1491,7 +1525,8 @@ function App({
               aud
               apply={(x) => {
                 importSubs(x);
-                const eligible = x === people ? [] : workflows.list.filter((f) => f.auto);
+                const eligible =
+                  x === people ? [] : workflows.list.filter((f) => f.auto);
                 const count = workflows.run(eligible, x, x === people);
                 announce(
                   eligible.length ? count + " drafts queued for review" : "",

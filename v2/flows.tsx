@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import type { Row } from "./logic";
-const templates = [
+export const templates = [
   [
     "Welcome",
     "Activate a new subscriber",
