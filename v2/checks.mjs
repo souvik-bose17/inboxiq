@@ -606,119 +606,156 @@ function syncEnv(t) {
   };
   t.after(() => (process.env = old));
 }
-test("Public Brevo consent, PKCE, initial report and scheduled rotation", async (t) => {
-  syncEnv(t);
-  let job,
-    proof,
-    done = 0,
-    rotations = 0,
-    requested = 0;
-  t.mock.method(globalThis, "fetch", async (u, opts) => {
-    const path = new URL(u).pathname,
-      reply = Response.json.bind(Response);
-    if (path === "/auth/v1/user") return reply({ id: "user" });
-    if (path === "/rest/v1/rpc/iq_job") {
-      const { op, p } = JSON.parse(opts.body);
-      if (op === "connect") {
-        job = { ...p, owner: "user", id: "test", lease: "one" };
-        return reply(true);
-      }
-      if (op === "manual" || op === "due") return reply(done >= 2 ? null : job);
-      if (op === "rotate") {
-        rotations++;
-        job.sealed = p.sealed;
-        return reply(true);
-      }
-      if (op === "complete") {
-        assert.equal(p.report.campaigns[0].name, "Example");
-        assert.ok(!JSON.stringify(p).includes("excluded"));
-        done++;
-        return reply(true);
-      }
-    }
-    if (path.endsWith("/token")) {
-      requested++;
-      if (requested === 1)
-        assert.equal(
-          hashProof("sha256")
-            .update(opts.body.get("code_verifier"))
-            .digest("base64url"),
-          proof,
+for (const provider of ["brevo", "hubspot"])
+  test(
+    provider + " consent, initial report and scheduled rotation",
+    async (t) => {
+      syncEnv(t);
+      let job,
+        proof,
+        done = 0,
+        rotations = 0,
+        requested = 0;
+      t.mock.method(globalThis, "fetch", async (u, opts) => {
+        const path = new URL(u).pathname,
+          reply = Response.json.bind(Response);
+        if (path === "/auth/v1/user") return reply({ id: "user" });
+        if (path === "/rest/v1/rpc/iq_job") {
+          const { op, p } = JSON.parse(opts.body);
+          if (op === "connect") {
+            job = { ...p, owner: "user", id: "test", lease: "one" };
+            return reply(true);
+          }
+          if (op === "manual" || op === "due")
+            return reply(done >= 2 ? null : job);
+          if (op === "rotate") {
+            rotations++;
+            job.sealed = p.sealed;
+            return reply(true);
+          }
+          if (op === "complete") {
+            if (provider === "hubspot")
+              assert.deepEqual(p.report, { all: 8, lead: 3, customer: 1 });
+            else assert.equal(p.report.campaigns[0].name, "Example");
+            assert.ok(!JSON.stringify(p).includes("excluded"));
+            done++;
+            return reply(true);
+          }
+        }
+        if (path.endsWith("/token")) {
+          requested++;
+          if (provider === "hubspot") {
+            assert.equal(u, "https://api.hubspot.com/oauth/2026-09/token");
+            assert.equal(opts.body.get("client_secret"), "example");
+            if (requested === 1)
+              assert.equal(
+                opts.body.get("redirect_uri"),
+                "https://inboxiq-v2.vercel.app/api/sync",
+              );
+            else assert.equal(opts.body.get("refresh_token"), "token1");
+            return reply({
+              access_token: "synthetic",
+              token_type: "bearer",
+              scopes: ["oauth", "crm.objects.contacts.read"],
+              refresh_token: "token" + requested,
+            });
+          }
+          if (requested === 1)
+            assert.equal(
+              hashProof("sha256")
+                .update(opts.body.get("code_verifier"))
+                .digest("base64url"),
+              proof,
+            );
+          else assert.equal(opts.body.get("refresh_token"), "token1");
+          return reply({
+            access_token: "access",
+            token_type: "Bearer",
+            scope: "campaigns.email:read",
+            refresh_token: "token" + requested,
+          });
+        }
+        if (path === "/crm/v3/objects/contacts/search") {
+          const body = JSON.parse(opts.body);
+          assert.equal(body.limit, 1);
+          assert.deepEqual(body.properties, ["hs_object_id"]);
+          assert.equal(opts.headers.Authorization, "Bearer synthetic");
+          const stage = body.filterGroups[0]?.filters[0].value || "all";
+          return reply({
+            total: { all: 8, lead: 3, customer: 1 }[stage],
+            results: [{ id: "excluded" }],
+          });
+        }
+        if (path === "/v3/emailCampaigns") {
+          assert.equal(rotations, done);
+          return reply({
+            campaigns: [{ name: "Example", htmlContent: "excluded" }],
+          });
+        }
+        throw Error(path);
+      });
+      async function call(action, extra = {}, cookies = {}, auth = "fixture") {
+        const res = {
+          headers: {},
+          setHeader(k, v) {
+            this.headers[k] = v;
+          },
+          status(n) {
+            this.code = n;
+            return this;
+          },
+          json(data) {
+            this.data = data;
+          },
+        };
+        await syncHandler(
+          {
+            method: action ? "POST" : "GET",
+            headers: {
+              origin: "https://inboxiq-v2.vercel.app",
+              "content-type": "application/json",
+              authorization: "Bearer " + auth,
+            },
+            body: { action, provider, ...extra },
+            cookies,
+          },
+          res,
         );
-      else assert.equal(opts.body.get("refresh_token"), "token1");
-      return reply({
-        access_token: "access",
-        token_type: "Bearer",
-        scope: "campaigns.email:read",
-        refresh_token: "token" + requested,
+        return res;
+      }
+      assert.equal((await call()).code, 401);
+      const start = await call("start");
+      assert.equal(start.code, 200);
+      const q = new URL(start.data.url).searchParams;
+      proof = q.get("code_challenge");
+      if (provider === "hubspot") {
+        assert.equal(q.get("scope"), "oauth crm.objects.contacts.read");
+        assert.ok(!q.has("client_secret"));
+      } else assert.equal(q.get("code_challenge_method"), "S256");
+      const cookie = start.headers["Set-Cookie"];
+      assert.match(cookie, /HttpOnly; Secure/);
+      const cookies = { "__Host-iq-link": cookie.split(";")[0].split("=")[1] };
+      assert.equal(
+        (await call("finish", { code: "fake", state: "wrong" }, cookies)).code,
+        403,
+      );
+      assert.equal(requested, 0);
+      assert.deepEqual(
+        (await call("finish", { code: "fake", state: q.get("state") }, cookies))
+          .data,
+        { ok: true },
+      );
+      assert.deepEqual((await call(null, {}, {}, "job")).data, {
+        processed: 1,
+        failed: 0,
       });
-    }
-    if (path === "/v3/emailCampaigns") {
-      assert.equal(rotations, done);
-      return reply({
-        campaigns: [{ name: "Example", htmlContent: "excluded" }],
-      });
-    }
-    throw Error(path);
-  });
-  async function call(action, extra = {}, cookies = {}, auth = "fixture") {
-    const res = {
-      headers: {},
-      setHeader(k, v) {
-        this.headers[k] = v;
-      },
-      status(n) {
-        this.code = n;
-        return this;
-      },
-      json(data) {
-        this.data = data;
-      },
-    };
-    await syncHandler(
-      {
-        method: action ? "POST" : "GET",
-        headers: {
-          origin: "https://inboxiq-v2.vercel.app",
-          "content-type": "application/json",
-          authorization: "Bearer " + auth,
-        },
-        body: { action, provider: "brevo", ...extra },
-        cookies,
-      },
-      res,
-    );
-    return res;
-  }
-  assert.equal((await call()).code, 401);
-  const start = await call("start");
-  assert.equal(start.code, 200);
-  const q = new URL(start.data.url).searchParams;
-  proof = q.get("code_challenge");
-  assert.equal(q.get("code_challenge_method"), "S256");
-  const cookie = start.headers["Set-Cookie"];
-  assert.match(cookie, /HttpOnly; Secure/);
-  const cookies = { "__Host-iq-link": cookie.split(";")[0].split("=")[1] };
-  assert.equal(
-    (await call("finish", { code: "fake", state: "wrong" }, cookies)).code,
-    403,
+      assert.equal(done, 2);
+      assert.equal(
+        unseal(job.sealed, JSON.stringify(["user", "", provider, "public"])),
+        "token2",
+      );
+    },
   );
-  assert.equal(requested, 0);
-  assert.deepEqual(
-    (await call("finish", { code: "fake", state: q.get("state") }, cookies))
-      .data,
-    { ok: true },
-  );
-  assert.deepEqual((await call(null, {}, {}, "job")).data, {
-    processed: 1,
-    failed: 0,
-  });
-  assert.equal(done, 2);
-  assert.equal(
-    unseal(job.sealed, JSON.stringify(["user", "", "brevo", "public"])),
-    "token2",
-  );
-});
 test("HubSpot rejects excessive scopes and handles revoked credentials", async (t) => {
   syncEnv(t);
   t.mock.method(globalThis, "fetch", async () =>
@@ -754,22 +791,50 @@ test("HubSpot rejects excessive scopes and handles revoked credentials", async (
   ]);
 });
 
-import supportIntake from './api/support.ts';
-test('support accepts validated requests, keeps message private and limits abuse',async t=>{
- syncEnv(t);
- const headers={origin:'https://inboxiq-v2.vercel.app','content-type':'application/json','x-forwarded-for':'192.0.2.1'};
- const body={email:'test@example.invalid',topic:'Privacy',message:'testing request'};
- const res={setHeader(){},status(n){this.n=n;return this},json(x){this.x=x}};
- let count=0;
- t.mock.method(globalThis,'fetch',async(u,o)=>{
- const p=JSON.parse(o.body);assert.equal(p.rate_key.length,64);assert.equal(p.reply,body.email);
- return Response.json(count++?null:'b0000000-1111-2222-3333-444444444444')
- });
- const call=async(extra={})=>{await supportIntake({method:'POST',headers,body,...extra},res);return res.n};
- assert.equal(await call({method:'GET'}),405);
- assert.equal(await call({headers:{...headers,origin:'https://example.org'}}),403);
- assert.equal(await call({body:{...body,message:' '}}),400);
- assert.equal(await call({body:{...body,website:'bot'}}),400);
- assert.equal(await call(),201);assert.deepEqual(Object.keys(res.x),['receipt']);
- assert.equal(await call(),429);
+import supportIntake from "./api/support.ts";
+test("support accepts validated requests, keeps message private and limits abuse", async (t) => {
+  syncEnv(t);
+  const headers = {
+    origin: "https://inboxiq-v2.vercel.app",
+    "content-type": "application/json",
+    "x-forwarded-for": "192.0.2.1",
+  };
+  const body = {
+    email: "test@example.invalid",
+    topic: "Privacy",
+    message: "testing request",
+  };
+  const res = {
+    setHeader() {},
+    status(n) {
+      this.n = n;
+      return this;
+    },
+    json(x) {
+      this.x = x;
+    },
+  };
+  let count = 0;
+  t.mock.method(globalThis, "fetch", async (u, o) => {
+    const p = JSON.parse(o.body);
+    assert.equal(p.rate_key.length, 64);
+    assert.equal(p.reply, body.email);
+    return Response.json(
+      count++ ? null : "b0000000-1111-2222-3333-444444444444",
+    );
+  });
+  const call = async (extra = {}) => {
+    await supportIntake({ method: "POST", headers, body, ...extra }, res);
+    return res.n;
+  };
+  assert.equal(await call({ method: "GET" }), 405);
+  assert.equal(
+    await call({ headers: { ...headers, origin: "https://example.org" } }),
+    403,
+  );
+  assert.equal(await call({ body: { ...body, message: " " } }), 400);
+  assert.equal(await call({ body: { ...body, website: "bot" } }), 400);
+  assert.equal(await call(), 201);
+  assert.deepEqual(Object.keys(res.x), ["receipt"]);
+  assert.equal(await call(), 429);
 });

@@ -36,6 +36,10 @@ Once approved for customer access, set BREVO_PUBLIC_CLIENT_ID and redeploy. Publ
 
 ### HubSpot
 
+Run `node .\InboxIQ-HubSpot.mjs --setup ACCOUNT_ID` from a private terminal with the numeric HubSpot account ID. Node 22+ is required. This creates a separate project under the home directory (.inboxiq-hubspot/project), checks the InboxIQ logo, installs HubSpot CLI 8.21.0 locally, authenticates via the CLI, validates, uploads and opens the project. Enter the developer personal access key only at HubSpot’s own interactive prompt. The CLI saves local account configuration. Do not paste it into code, Vercel or chat. Verify the account and project name before approving the upload.
+
+Use `--check` for local generation only, `--upload ACCOUNT_ID` to retry after authentication or `--info ACCOUNT_ID` to inspect project status. Existing source files that differ stop the helper. Preserve any changes before retrying. Marketplace distribution does not submit a listing. Install only after verifying the callback, requested permissions and active deployment. See the [customer guide](https://inboxiq-v2.vercel.app/hubspot.html).
+
 Use a developer project with marketplace distribution and OAuth. In the app configuration, use only the above callback in redirectUrls and requiredScopes of `["oauth","crm.objects.contacts.read"]`. Upload the project, inspect installation permissions with a test account, then save HUBSPOT_CLIENT_ID and HUBSPOT_CLIENT_SECRET in Vercel production and redeploy. A service key cannot substitute for these. Follow [HubSpot OAuth](https://developers.hubspot.com/docs/api-reference/legacy/authentication/manage-oauth-tokens) and complete distribution requirements before opening access.
 
 ## 3. Verify before customer launch

@@ -25,7 +25,7 @@ function cfg(provider: string, mode: string) {
       client_id: e.HUBSPOT_CLIENT_ID,
       client_secret: e.HUBSPOT_CLIENT_SECRET,
       authorize: "https://app.hubspot.com/oauth/authorize",
-      token: "https://api.hubspot.com/oauth/v3/token",
+      token: "https://api.hubspot.com/oauth/2026-09/token",
       scope: "oauth crm.objects.contacts.read",
       redirect_uri: callback,
     };

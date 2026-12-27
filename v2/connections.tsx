@@ -83,9 +83,7 @@ export function Connections({
       if (action === "start") {
         if (
           !confirm(
-            (provider === "brevo"
-              ? "By selecting OK you agree to the InboxIQ Terms of Service and acknowledge the Privacy Policy. "
-              : "") +
+            "By selecting OK you agree to the InboxIQ Terms of Service and acknowledge the Privacy Policy. " +
               "Enable daily read-only " +
               name +
               " reports for " +
@@ -287,6 +285,21 @@ export function Connections({
                       ? "Names and aggregate performance of up to 50 sent campaigns."
                       : "Contact totals and lead and customer counts. No contact list stored."}
                   </p>
+                  {p === "hubspot" && (
+                    <p>
+                      <a href="/hubspot.html" target="_blank" rel="noopener">
+                        HubSpot setup and data access
+                      </a>{" "}
+                      ·{" "}
+                      <a href="/terms.html" target="_blank" rel="noopener">
+                        Terms
+                      </a>{" "}
+                      ·{" "}
+                      <a href="/privacy.html" target="_blank" rel="noopener">
+                        Privacy
+                      </a>
+                    </p>
+                  )}
                   {p === "brevo" && info.owner && info.ready && mode && (
                     <BrevoNotice />
                   )}

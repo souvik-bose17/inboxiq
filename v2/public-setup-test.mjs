@@ -84,3 +84,56 @@ test("public Brevo setup is separate, resumable and never accepts terms", (t) =>
   assert.equal(log().match(/app submit/g).length, 1);
   assert.doesNotMatch(log(), /--accept|--yes|--reveal/);
 });
+test("HubSpot local registration selects the intended account and rejects modified permissions", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "iq-hs-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const root = join(home, ".inboxiq-hubspot"),
+    cli = join(root, "node_modules", "@hubspot", "cli");
+  mkdirSync(join(cli, "bin"), { recursive: true });
+  writeFileSync(
+    join(cli, "package.json"),
+    JSON.stringify({ version: "8.21.0" }),
+  );
+  writeFileSync(
+    join(cli, "bin", "hs.js"),
+    "require('node:fs').appendFileSync(require('node:path').join(require('node:os').homedir(),'calls'),process.argv.slice(2).join(' ')+'\\n')",
+  );
+  const call = (mode, id = "123456") =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./InboxIQ-HubSpot.mjs", import.meta.url)),
+        mode,
+        id,
+      ],
+      {
+        env: { ...process.env, HOME: home, USERPROFILE: home },
+        encoding: "utf8",
+      },
+    );
+  assert.equal(call("--setup", "-wrong").status, 1);
+  const setup = call("--setup");
+  assert.equal(setup.status, 0, setup.stderr);
+  const logs = () =>
+    readFileSync(join(home, "calls"), "utf8").trim().split("\n");
+  assert.deepEqual(logs(), [
+    "account auth --sensitive --account 123456",
+    "project validate --account 123456",
+    "project upload --account 123456",
+    "project open --account 123456",
+  ]);
+  const config = join(root, "project", "src", "app", "app-hsmeta.json");
+  const app = JSON.parse(readFileSync(config));
+  assert.equal(app.config.distribution, "marketplace");
+  assert.deepEqual(app.config.auth.requiredScopes, [
+    "oauth",
+    "crm.objects.contacts.read",
+  ]);
+  assert.deepEqual(app.config.auth.redirectUrls, [
+    "https://inboxiq-v2.vercel.app/api/sync",
+  ]);
+  app.config.auth.requiredScopes.push("crm.objects.contacts.write");
+  writeFileSync(config, JSON.stringify(app));
+  assert.equal(call("--upload").status, 1);
+  assert.equal(logs().length, 4);
+});

@@ -12,7 +12,7 @@ with sync_playwright() as p:
     return route.fulfill(status=201,json={'receipt':'example-only'})
    return route.fulfill(path='dist/'+path)
   page.route('**/*',respond)
-  for name in ('terms','privacy','support'):
+  for name in ('terms','privacy','hubspot','support'):
    page.goto('https://inboxiq.test/'+name+'.html')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    assert not any(x in page.locator('body').inner_text() for x in ['@gmail','PepeJeans','[Date]','[Registered'])
