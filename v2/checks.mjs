@@ -511,3 +511,71 @@ test("Brevo callback handles denial without interpolating untrusted query data",
   assert.match(html, /has\('error'\)/);
   assert.equal(headers["Referrer-Policy"], "no-referrer");
 });
+test("Brevo approval cannot transfer between workspaces of the same user", () => {
+  const flow = begin("user.first", "client", "secret");
+  const state = new URL(flow.url).searchParams.get("state");
+  assert.equal(valid("user.other", "secret", state, flow.proof), false);
+});
+test("Provider handlers check membership before sending upstream requests", async (t) => {
+  const saved = {
+    url: process.env.VITE_SUPABASE_URL,
+    key: process.env.VITE_SUPABASE_ANON_KEY,
+    id: process.env.BREVO_CLIENT_ID,
+    secret: process.env.BREVO_CLIENT_SECRET,
+  };
+  const names = [
+    "VITE_SUPABASE_URL",
+    "VITE_SUPABASE_ANON_KEY",
+    "BREVO_CLIENT_ID",
+    "BREVO_CLIENT_SECRET",
+  ];
+  t.after(() =>
+    names.forEach((k, i) => {
+      const v = Object.values(saved)[i];
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }),
+  );
+  Object.assign(process.env, {
+    VITE_SUPABASE_URL: "https://example.supabase.co",
+    VITE_SUPABASE_ANON_KEY: "sample",
+    BREVO_CLIENT_ID: "client",
+    BREVO_CLIENT_SECRET: "secret",
+  });
+  let checks = 0;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (String(url).includes("/auth/v1/user"))
+      return Response.json({ id: "demo", aud: "authenticated" });
+    if (String(url).includes("/rest/v1/iq_teams")) {
+      checks++;
+      return Response.json([]);
+    }
+    throw Error("Unexpected external call");
+  });
+  const res = {
+    setHeader() {},
+    status(n) {
+      return {
+        json() {
+          return n;
+        },
+      };
+    },
+  };
+  const req = {
+    method: "POST",
+    headers: {
+      authorization: "Bearer demo",
+      "content-type": "application/json",
+      origin: "https://inboxiq-v2.vercel.app",
+    },
+    body: {
+      action: "start",
+      team: "aaaabbbb-cccc-dddd-eeee-ffffffffffff",
+      key: "fictional-test-service-key",
+    },
+  };
+  assert.equal(await brevo(req, res), 403);
+  assert.equal(await hs(req, res), 403);
+  assert.equal(checks, 2);
+});

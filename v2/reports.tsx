@@ -6,12 +6,14 @@ import DNS from "./domain.js";
 export function Reports({
   db,
   delivery,
+  team,
   crm,
   reports,
   report,
 }: {
   db: SupabaseClient;
   delivery: boolean;
+  team: string;
   crm: boolean;
   reports: Row;
   report: (x: Row) => void;
@@ -73,7 +75,7 @@ export function Reports({
           Authorization: "Bearer " + token,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, team }),
         redirect: "error",
         signal: AbortSignal.timeout(25000),
       });
@@ -170,7 +172,7 @@ export function Reports({
           Authorization: "Bearer " + token,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ key: secret }),
+        body: JSON.stringify({ key: secret, team }),
         redirect: "error",
         signal: AbortSignal.timeout(20000),
       });
@@ -255,7 +257,7 @@ export function Reports({
     }
   }
   return (
-    <details className="vault">
+    <details id="provider" className="vault">
       <summary>
         {delivery
           ? "Google Postmaster Tools · Gmail metrics"

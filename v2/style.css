@@ -376,3 +376,88 @@ footer {
 .mapping label + label {
   margin-top: 0;
 }
+.space .row {
+  margin: 15px 0;
+}
+.space code {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.space .row label,
+header span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.tools,
+.sourceHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tools label {
+  display: flex;
+  background: white;
+  flex: 1 1 230px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid #dbe2e4;
+  border-radius: 10px;
+}
+.tools input[type="search"] {
+  border: 0;
+  margin: 0;
+  padding: 12px 0;
+}
+.tools button[aria-pressed="true"] {
+  background: #104f48;
+  color: white;
+}
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr));
+  gap: 16px;
+}
+.sources article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 22px;
+}
+.sourceHead {
+  width: 100%;
+  justify-content: space-between;
+}
+.sourceHead span {
+  color: #195c51;
+  background: #e1f4ec;
+  border-radius: 14px;
+  padding: 4px 10px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.sourceHead svg {
+  width: 24px;
+  height: 24px;
+  color: #177261;
+}
+.sources h3 {
+  margin: 6px 0 0;
+  font-size: 19px;
+}
+.sources p {
+  margin: 0 0 6px;
+}
+.sources button {
+  margin-top: auto;
+  width: 100%;
+  justify-content: space-between;
+}
+.sources b {
+  color: #156956;
+  font-size: 12px;
+}

@@ -110,3 +110,31 @@ Prioritize Brevo campaign reporting and HubSpot lifecycle reporting. The goal is
 Audience → HubSpot accepts a temporary input of a dedicated service key with crm.objects.contacts.read only. The authenticated server requests total, lead and customer counts with three CRM searches requesting only the object ID for at most one result per query. It drops those records and returns counts. No key is stored by the app. Saved reports include counts and timestamps. Counts are independent of the audience import, may lag CRM changes and must never be interpreted as consent. Revoke the service key in HubSpot after testing. No external customer installation is supported by this pilot.
 
 For Brevo keep existing account keys unchanged. Register a separate OAuth app for development with the minimum campaign reporting permissions. Validate read permissions against a dedicated account before public review. Use an authorization code with PKCE, a fixed callback, one-time session-bound state, server-side token protection, tenant checks on every refresh, an explicit disconnect action and revocation tests. Verify that the granted permissions exclude sends and contact writes before onboarding customers.
+
+## Customer workspaces and Integration Marketplace · 27 December 2026
+
+### Getting started
+
+Sign in under Workspace settings. Open Workspaces, enter a customer name and select Create workspace. The new entry is selected in the list. Choose Switch workspace and confirm. The working copy starts with fictional examples. Use Saved versions to load a saved report. To change customers, save any edits first. Reload and sign-in start in Personal.
+
+For teammates, each person signs in separately and shares the account ID displayed in Workspaces privately with the owner. In the intended customer workspace, the owner enters that ID and selects a role. Check the workspace identifier and recipient before granting access. Access includes existing versions. No email is sent. A member can refresh access or reload to see the new workspace.
+
+| Action | Owner | Editor | Viewer |
+| --- | --- | --- | --- |
+| Open or export shared versions | Yes | Yes | Yes |
+| Explore reports using own credentials | Yes | Yes | Yes |
+| Save a new shared version | Yes | Yes | No |
+| Delete a version or manage membership | Yes | No | No |
+| Leave the workspace | Delete workspace only | Yes | Yes |
+
+The pilot allows ten owned workspaces and ten immutable versions per workspace, plus the existing personal versions. Team versions include the visible report, draft and imported data when a user confirms sharing. Personal versions remain separate. Shared saves do not contain provider keys or tokens. Activity sharing stays personal. Workspace switching remounts the working copy and clears pending provider inputs. Access rules apply on each database request. Open tabs refresh access on focus and once per minute in a shared workspace. Revocation cannot recall downloaded files, exports or data already viewed. Use synthetic or explicitly authorized data.
+
+### Marketplace
+
+Open Integrations and search or filter by Email, CRM or Delivery. Brevo launches a private, read-only authorization flow for each report. HubSpot accepts a one-request service key. Google shows a fictional demo until configured. DNS runs public lookups. Campaign and audience CSV imports support manual column mapping. A report in the working copy can be historical. It does not imply a persistent connection. No automatic synchronization, shared credentials, bulk sending, public OAuth distribution or third-party app installation is enabled.
+
+### Deployment and validation
+
+After setup.sql and workspaces.sql, apply supabase/teams.sql and supabase/team-index.sql once on a fresh installation. Existing installations keep the personal tables. Team membership is enforced by PostgreSQL row policies and a composite owner reference. Test with supabase/test-teams.sql in a rollback transaction. Provider requests with a workspace ID check membership using the signed-in user's token. The Brevo proof includes the workspace. Credentials remain per request.
+
+Use npm test, npm run build and browser_test.py. To run team_browser_test.py separately, build with VITE_SUPABASE_URL=https://fixture.supabase.co and VITE_SUPABASE_ANON_KEY=fake. This test intercepts all network traffic and covers creating a workspace, switching, saving and restoring a draft, opening a provider and returning to a clean personal copy. Rebuild with real project settings before publishing. For rollback restore the prior V2 build and retain the additive database tables. Avoid dropping customer data.

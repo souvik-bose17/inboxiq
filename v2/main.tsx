@@ -1,3 +1,6 @@
+import { Spaces, personal, type Space } from "./spaces";
+import { Marketplace } from "./marketplace";
+import { Plug } from "lucide-react";
 import { Cloud } from "./cloud";
 import { Reports } from "./reports";
 import { inspectExport, mapExport, pack, unpack } from "./logic";
@@ -47,8 +50,22 @@ const db =
         import.meta.env.VITE_SUPABASE_ANON_KEY,
       )
     : null;
-const pages = ["Campaigns", "Studio", "Delivery", "Audience", "Growth"];
-const icons = [ChartNoAxesCombined, PenLine, ShieldCheck, Users, FlaskConical];
+const pages = [
+  "Campaigns",
+  "Studio",
+  "Delivery",
+  "Audience",
+  "Growth",
+  "Integrations",
+];
+const icons = [
+  ChartNoAxesCombined,
+  PenLine,
+  ShieldCheck,
+  Users,
+  FlaskConical,
+  Plug,
+];
 const campaigns: Row[] = sample.campaigns.map((c, i) => ({
   ...c,
   type: ["Promotion", "Newsletter", "Lifecycle"][i % 3],
@@ -116,7 +133,7 @@ function DeliveryDemo() {
   const [day, select] = state(9);
   const spam = series[0].rates[day];
   return (
-    <details className="vault">
+    <details id="demo" className="vault">
       <summary>Postmaster demo · 14 days of fictional data</summary>
       <p>
         Sample only · tea.example · No Google account connected to this demo.
@@ -189,7 +206,7 @@ function Import({
         >
           <Download /> Template
         </button>
-        <label className="btn">
+        <label className="btn" id="importBox">
           <Upload /> Import CSV
           <input
             type="file"
@@ -352,9 +369,52 @@ function Account() {
     const sub = db?.auth.onAuthStateChange((_, s) => set(s?.user.id || ""));
     return () => sub?.data.subscription.unsubscribe();
   }, []);
-  return <App key={owner} owner={owner} />;
+  return <Session key={owner} owner={owner} />;
 }
-function App({ owner }: { owner: string }) {
+function Session({ owner }: { owner: string }) {
+  const [space, changeSpace] = state<Space>(personal);
+  return (
+    <App key={space.id} owner={owner} space={space} changeSpace={changeSpace} />
+  );
+}
+function App({
+  owner,
+  space,
+  changeSpace,
+}: {
+  owner: string;
+  space: Space;
+  changeSpace: (s: Space) => void;
+}) {
+  const [sourcePage, openSource] = state("");
+  const partition = owner + "." + space.id;
+  function launch(i: number, k: string) {
+    if (!owner && ["hubspot", "brevo"].includes(k)) {
+      const el = document.getElementById("settings") as HTMLDetailsElement;
+      el.open = true;
+      el.scrollIntoView({ block: "center" });
+      el.querySelector<HTMLInputElement>("input[type=email]")?.focus();
+      return;
+    }
+    nav(i);
+    openSource(k);
+  }
+  useEffect(() => {
+    if (!sourcePage) return;
+    const index =
+      sourcePage === "dns"
+        ? "dnsCheck"
+        : sourcePage === "google" &&
+            (!owner || !import.meta.env.VITE_GOOGLE_CLIENT_ID)
+          ? "demo"
+          : ["audience", "campaigns"].includes(sourcePage)
+            ? "importBox"
+            : "provider";
+    const el = document.getElementById(index);
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el?.scrollIntoView({ block: "start" });
+    openSource("");
+  }, [sourcePage]);
   const [revision, change] = state(0);
   const [reports, report] = state<Row>({}),
     [archive, archived] = state("");
@@ -403,7 +463,7 @@ function App({ owner }: { owner: string }) {
   const [email, setEmail] = state(""),
     [logged, login] = state(false),
     [notice, msg] = state(""),
-    [usage, count] = saved<Row>("usage", {}),
+    [usage, count] = saved<Row>("usage." + partition, {}),
     [sync, toggle] = state(false);
   useEffect(() => {
     let activeUser: string | undefined;
@@ -420,7 +480,7 @@ function App({ owner }: { owner: string }) {
   }, []);
   function track(action: string) {
     count({ ...usage, [action]: (usage[action] || 0) + 1 });
-    if (sync && logged)
+    if (sync && logged && !space.id && action !== "Integrations")
       db?.from("events")
         .insert({ action })
         .then(({ error }) => {
@@ -506,7 +566,7 @@ function App({ owner }: { owner: string }) {
     Instruction: "",
   };
   const brief = { ...base, ...form };
-  const [reviews, review] = saved<Row>("reviews", {});
+  const [reviews, review] = saved<Row>("reviews." + partition, {});
   const providerPicker = (canUseGemini: boolean) => (
     <div>
       <label>
@@ -784,7 +844,7 @@ function App({ owner }: { owner: string }) {
             );
           })}
         </nav>
-        <details>
+        <details id="settings">
           <summary>Workspace settings</summary>
           <p>Local activity since first use</p>
           {Object.entries(usage).map(([k, v]) => (
@@ -797,14 +857,16 @@ function App({ owner }: { owner: string }) {
             <p>Offline edition • AI and account sync disabled</p>
           ) : logged ? (
             <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={sync}
-                  onChange={() => toggle(!sync)}
-                />{" "}
-                Share future action names and timestamps with Supabase
-              </label>
+              {!space.id && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={sync}
+                    onChange={() => toggle(!sync)}
+                  />{" "}
+                  Share future action names and timestamps with Supabase
+                </label>
+              )}
               <button onClick={() => db.auth.signOut()}>Sign out</button>
             </>
           ) : (
@@ -838,20 +900,32 @@ function App({ owner }: { owner: string }) {
       </aside>
       <main>
         <header>
-          <span>Workspace　 /　 {pages[page]}</span>
+          <span>
+            {space.title}
+            {space.id ? " · " + space.id.slice(0, 8) : ""}　 /　 {pages[page]}
+          </span>
           <b>
             {sampleMode ? "Nilgiri Leaf · Sample" : "Imported campaigns"}　 /　
             INR
           </b>
         </header>
         {db && owner && (
-          <Cloud
-            db={db}
-            owner={owner}
-            snapshot={snapshot}
-            restore={restore}
-            locked={thinking || busy}
-          />
+          <>
+            <Spaces
+              db={db}
+              current={space}
+              owner={owner}
+              change={changeSpace}
+            />
+            <Cloud
+              space={space}
+              db={db}
+              owner={owner}
+              snapshot={snapshot}
+              restore={restore}
+              locked={thinking || busy}
+            />
+          </>
         )}
         <h1>
           {
@@ -861,6 +935,7 @@ function App({ owner }: { owner: string }) {
               "Deliverability",
               "Audience intelligence",
               "Growth lab",
+              "Integration Marketplace",
             ][page]
           }
         </h1>
@@ -872,9 +947,20 @@ function App({ owner }: { owner: string }) {
               "Review sending signals and public DNS records.",
               "Explore engagement by recency, clicks and purchases.",
               "Review the evidence, run a test and record the result.",
+              "Choose a source to bring data into this workspace.",
             ][page]
           }
         </p>
+        {page === 5 && (
+          <Marketplace
+            signed={!!db && !!owner}
+            nav={launch}
+            reports={reports}
+            sample={sampleMode}
+            fictional={subs === people}
+            checked={!!history.length}
+          />
+        )}
         {page === 2 && <DeliveryDemo />}
         {page === 4 && archive && (
           <details className="vault">
@@ -885,6 +971,7 @@ function App({ owner }: { owner: string }) {
         {db && owner && (page === 0 || page === 2 || page === 3) && (
           <Reports
             key={page + "-" + revision}
+            team={space.id}
             delivery={page === 2}
             crm={page === 3}
             db={db}
@@ -1201,7 +1288,7 @@ function App({ owner }: { owner: string }) {
               metric. Demo bounce and complaint counts are synthetic.
             </p>
             <article>
-              <h3>Check a sending domain</h3>
+              <h3 id="dnsCheck">Check a sending domain</h3>
               <div className="row">
                 {field("Domain", domain, setDomain)}
                 {field("DKIM selector (optional)", selector, setSel)}

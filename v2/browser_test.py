@@ -48,5 +48,17 @@ with sync_playwright() as p:
   assert '22.22%' in t.locator('tbody').inner_text()
   click('Reset')
   t.get_by_label('Status').select_option('Draft');verify()
+  click('Integrations');verify()
+  assert t.locator('.sources article').count()==6
+  click('CRM');verify()
+  assert t.locator('.sources article').count()==2
+  t.get_by_label('Search integrations').fill('nonexistent')
+  click('Clear filters')
+  click('View Postmaster')
+  assert t.locator('#demo').get_attribute('open') is not None
+  click('Integrations');click('Import audience');verify()
+  assert t.locator('#importBox').is_visible()
+  click('Integrations');click('Check domain');verify()
+  assert t.locator('#dnsCheck').is_visible()
   print(width,'passed')
  b.close()

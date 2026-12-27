@@ -157,9 +157,22 @@ export default async function handler(req: any, res: any) {
     const db = createClient(
       process.env.VITE_SUPABASE_URL!,
       process.env.VITE_SUPABASE_ANON_KEY!,
+      { global: { headers: { Authorization: "Bearer " + token } } },
     );
     const user = (await db.auth.getUser(token)).data.user;
     if (!user) return fail(401);
+    const team = req.body.team ?? "";
+    if (team !== "") {
+      if (typeof team !== "string" || !/^[0-9a-f-]{36}$/i.test(team))
+        return fail(400);
+      const access = await db
+        .from("iq_teams")
+        .select("id")
+        .eq("id", team)
+        .maybeSingle();
+      if (access.error || !access.data) return fail(403);
+    }
+
     const { id, secret } = config;
     const set = (v: string, age: number) =>
       res.setHeader(
@@ -171,12 +184,15 @@ export default async function handler(req: any, res: any) {
           age,
       );
     if (action === "start") {
-      const flow = begin(user.id, id, secret);
+      const flow = begin(user.id + "." + team, id, secret);
       set(flow.proof, 300);
       return res.status(200).json({ url: flow.url });
     }
     const proof = req.cookies?.[cookie] || "";
-    if (typeof state !== "string" || !valid(user.id, secret, state, proof))
+    if (
+      typeof state !== "string" ||
+      !valid(user.id + "." + team, secret, state, proof)
+    )
       return fail(403);
     set("", 0);
     if (typeof code !== "string" || !code || code.length > 4096)

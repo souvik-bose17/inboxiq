@@ -65,8 +65,21 @@ export default async function handler(req: any, res: any) {
     const db = createClient(
       process.env.VITE_SUPABASE_URL!,
       process.env.VITE_SUPABASE_ANON_KEY!,
+      { global: { headers: { Authorization: "Bearer " + token } } },
     );
     if (!(await db.auth.getUser(token)).data.user) return fail(401);
+    const team = req.body.team ?? "";
+    if (team !== "") {
+      if (typeof team !== "string" || !/^[0-9a-f-]{36}$/i.test(team))
+        return fail(400);
+      const access = await db
+        .from("iq_teams")
+        .select("id")
+        .eq("id", team)
+        .maybeSingle();
+      if (access.error || !access.data) return fail(403);
+    }
+
     return res.status(200).json(await counts(key));
   } catch (e) {
     return fail(
