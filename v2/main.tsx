@@ -1,3 +1,4 @@
+import { Desk, eligible as permitted } from "./desk";
 import { Measure, CRM } from "./measure";
 import { Journey, parseSeries, useSeries } from "./journeys";
 import { Route, ChartColumn } from "lucide-react";
@@ -426,8 +427,7 @@ function App({
     const index =
       sourcePage === "dns"
         ? "dnsCheck"
-        : sourcePage === "google" &&
-            (!owner || !import.meta.env.VITE_GOOGLE_CLIENT_ID)
+        : sourcePage === "google" && !owner
           ? "demo"
           : ["audience", "campaigns"].includes(sourcePage)
             ? "importBox"
@@ -997,6 +997,15 @@ function App({
             {series.ready} journey steps due
           </button>
         )}
+        {(page === 3 || page === 11) && (
+          <Desk
+            key={page}
+            m={monitor}
+            model={series}
+            consent={page === 3}
+            clear={() => workflows.update([])}
+          />
+        )}
         {page === 11 && (
           <Journey
             model={series}
@@ -1017,7 +1026,7 @@ function App({
           <Build
             key={page}
             model={workflows}
-            rows={subs}
+            rows={subs === people ? subs : permitted(subs, monitor)}
             sample={subs === people}
             library={page === 10}
             studio={(text, values) => {
@@ -1527,7 +1536,11 @@ function App({
                 importSubs(x);
                 const eligible =
                   x === people ? [] : workflows.list.filter((f) => f.auto);
-                const count = workflows.run(eligible, x, x === people);
+                const count = workflows.run(
+                  eligible,
+                  permitted(x, monitor),
+                  x === people,
+                );
                 announce(
                   eligible.length ? count + " drafts queued for review" : "",
                 );

@@ -31,7 +31,12 @@ export function Reports({
     },
     [],
   );
-  const id = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const [clientId, changeClient] = state("");
+  const id =
+    import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+    (/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId.trim())
+      ? clientId.trim()
+      : "");
   const type = delivery ? "google" : crm ? "hubspot" : "brevo";
   function finish(value: string) {
     if (active.current) {
@@ -285,6 +290,21 @@ export function Reports({
           >
             Verify your sending domain
           </a>
+          {!import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+            <label>
+              Google OAuth web client ID · this session only
+              <input
+                value={clientId}
+                disabled={busy}
+                placeholder="Public client ID only"
+                onChange={(e) => changeClient(e.target.value)}
+              />
+              <p>
+                Enable Gmail Postmaster Tools API and register {location.origin}{" "}
+                as an authorized JavaScript origin. Never enter a secret.
+              </p>
+            </label>
+          )}
           {!id ? (
             <p>
               Google OAuth client setup pending. DNS checks below work

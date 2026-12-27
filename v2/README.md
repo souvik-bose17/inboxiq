@@ -43,3 +43,5 @@ Use Vercel Secret environment variables for keys, never VITE_ variables. Restric
 ## Recurring reports
 
 See [OAUTH.md](OAUTH.md) for server setup, public app registration, permissions, retention, launch checks and rollback.
+
+[PM portfolio case study](CASE_STUDY.md) · [Operations](OPERATIONS.md)

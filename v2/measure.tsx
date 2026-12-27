@@ -116,6 +116,21 @@ export function Measure() {
       <h1>Measurement</h1>
       <section className="tile">
         <h3>Revenue attribution · INR</h3>
+        <details>
+          <summary>Website event SDK</summary>
+          <p>
+            Self-host this module. Call consent(true) only after consent. Export
+            CSV before navigation. Withdrawing consent clears the in-memory
+            events. Use aliases only.
+          </p>
+          <a href="/inboxiq-events.js" download>
+            Download SDK
+          </a>
+          <pre style={{ whiteSpace: "pre-wrap" }}>
+            {" "}
+            {`import {createTracker} from "./inboxiq-events.js"\nconst iq = createTracker()\niq.consent(userOptedIn)\niq.click("u1", "Welcome")\n// On confirmed order\niq.purchase("u1", "o1", 900)\nconsole.log(iq.csv())`}
+          </pre>
+        </details>
         <p>
           {raw === sample ? "Fictional example" : "Custom events"} · Paste up to
           10,000 CSV events with pseudonymous user IDs, timezone-qualified

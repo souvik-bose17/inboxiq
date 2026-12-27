@@ -253,15 +253,13 @@ export async function report(
     if (audience && stage === "all") {
       audience.total = data.total;
       const key = randomBytes(32);
-      audience.rows = data.results
-        .slice(0, 200)
-        .map((r: Data) => ({
-          id: createHmac("sha256", key)
-            .update(String(r.id))
-            .digest("hex")
-            .slice(0, 16),
-          stage: String(r.properties?.lifecyclestage || "Unknown").slice(0, 60),
-        }));
+      audience.rows = data.results.slice(0, 200).map((r: Data) => ({
+        id: createHmac("sha256", key)
+          .update(String(r.id))
+          .digest("hex")
+          .slice(0, 16),
+        stage: String(r.properties?.lifecyclestage || "Unknown").slice(0, 60),
+      }));
     }
     counts[stage] = data.total;
   }
@@ -357,6 +355,8 @@ export default async function handler(req: any, res: any) {
         if (!(await syncOne(x))) failed++;
         processed++;
       }
+      if (process.env.IQ_REVIEWS === "enabled")
+        await rpc("tick", {}, "iq_review");
       await rpc("finished", {}, "iq_ops");
       return json({ processed, failed });
     }
@@ -391,7 +391,44 @@ export default async function handler(req: any, res: any) {
     const ctx = { actor: user.id, team, provider };
     if (action === "monitor") {
       const data = await rpc(action, ctx, "iq_ops");
-      return json({ ...data, ready: ready(), owner });
+      const desk =
+        process.env.IQ_REVIEWS !== "enabled"
+          ? false
+          : await rpc("desk", ctx, "iq_review").catch(() => null);
+      return json({ ...data, desk, ready: ready(), owner });
+    }
+    if (["decision", "publish", "reviewed"].includes(action)) {
+      if (process.env.IQ_REVIEWS !== "enabled") return fail(503);
+      if (!owner) return fail(403);
+      const { steps, profile, decision, evidence, id } = req.body;
+      if (
+        action === "publish" &&
+        (!Array.isArray(steps) ||
+          steps.length > 12 ||
+          steps.some(
+            (x) =>
+              typeof x?.subject !== "string" ||
+              x.subject.length > 240 ||
+              !Number.isFinite(Date.parse(x.due)),
+          ))
+      )
+        return fail(400);
+      if (
+        action === "decision" &&
+        (!/^[\w-]{1,50}$/.test(profile || "") ||
+          typeof evidence !== "string" ||
+          !evidence.trim() ||
+          evidence.length > 120 ||
+          !["confirmed", "withdrawn", "suppressed"].includes(decision))
+      )
+        return fail(400);
+      if (action === "reviewed" && !idPattern.test(id)) return fail(400);
+      await rpc(
+        action,
+        { actor: user.id, team, steps, profile, decision, evidence, id },
+        "iq_review",
+      );
+      return json({ ok: true });
     }
     if (["tickets", "ticket", "updateTicket"].includes(action)) {
       if (team) return fail(403);

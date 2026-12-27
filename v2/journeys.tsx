@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { templates } from "./flows";
 import type { Row } from "./logic";
+type Block = { kind: "Heading" | "Paragraph" | "Divider"; text: string };
 type Step = {
+  blocks?: Block[];
   subject: string;
   body: string;
   cta: string;
@@ -45,6 +47,15 @@ export function parseSeries(raw: string) {
           (k) => typeof (x as Row)[k] === "string",
         ) &&
         /^#[0-9a-f]{6}$/i.test(x.color) &&
+        (x.blocks === undefined ||
+          (Array.isArray(x.blocks) &&
+            x.blocks.length <= 16 &&
+            x.blocks.every(
+              (b) =>
+                b &&
+                ["Heading", "Paragraph", "Divider"].includes(b.kind) &&
+                typeof b.text === "string",
+            ))) &&
         Number.isInteger(x.delay) &&
         x.delay >= 0 &&
         x.delay <= 365,
@@ -87,7 +98,17 @@ function html(x: Step) {
     escape(x.subject) +
     "</h2><p>" +
     escape(x.body).replaceAll("\n", "<br>") +
-    '</p><a style="display:inline-block;padding:12px 24px;color:white;background:' +
+    "</p>" +
+    (x.blocks || [])
+      .map((b) =>
+        b.kind === "Divider"
+          ? "<hr>"
+          : b.kind === "Heading"
+            ? "<h3>" + escape(b.text) + "</h3>"
+            : "<p>" + escape(b.text).replaceAll("\n", "<br>") + "</p>",
+      )
+      .join("") +
+    '<a style="display:inline-block;padding:12px 24px;color:white;background:' +
     x.color +
     '" href="' +
     escape(link.href) +
@@ -110,6 +131,22 @@ export function Journey({
     [drag, hold] = useState(-1);
   const i = Math.min(selected, s.steps.length - 1),
     x = s.steps[i];
+  const blocks = x.blocks || [];
+  const [grab, setGrab] = useState(-1);
+  function reorder(from: number, to: number) {
+    if (
+      s.active ||
+      from < 0 ||
+      from >= blocks.length ||
+      to < 0 ||
+      to >= blocks.length
+    )
+      return;
+    const b = [...blocks];
+    b.splice(to, 0, b.splice(from, 1)[0]);
+    patch({ blocks: b });
+    setGrab(-1);
+  }
   function patch(v: Partial<Step>) {
     set({ ...s, steps: s.steps.map((a, j) => (i === j ? { ...a, ...v } : a)) });
   }
@@ -308,6 +345,67 @@ export function Journey({
                 onChange={(e) => patch({ body: e.target.value })}
               />
             </label>
+            <h3>Content blocks</h3>
+            {blocks.map((b, j) => (
+              <div
+                className="ticket"
+                key={j}
+                draggable={!s.active}
+                onDragStart={(e) => {
+                  setGrab(j);
+                  e.dataTransfer.setData("text/plain", String(j));
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  reorder(grab, j);
+                }}
+                onDragEnd={() => setGrab(-1)}
+              >
+                <label>
+                  ⠿ {b.kind} {j + 1}
+                  {b.kind !== "Divider" && (
+                    <textarea
+                      value={b.text}
+                      onChange={(e) =>
+                        patch({
+                          blocks: blocks.map((v, k) =>
+                            j === k ? { ...v, text: e.target.value } : v,
+                          ),
+                        })
+                      }
+                    />
+                  )}
+                </label>
+                <button disabled={!j} onClick={() => reorder(j, j - 1)}>
+                  ↑
+                </button>
+                <button
+                  disabled={j === blocks.length - 1}
+                  onClick={() => reorder(j, j + 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  onClick={() =>
+                    patch({ blocks: blocks.filter((_, k) => k !== j) })
+                  }
+                >
+                  Remove block
+                </button>
+              </div>
+            ))}
+            {(["Heading", "Paragraph", "Divider"] as const).map((kind) => (
+              <button
+                key={kind}
+                disabled={blocks.length >= 16}
+                onClick={() =>
+                  patch({ blocks: [...blocks, { kind, text: "" }] })
+                }
+              >
+                Add {kind}
+              </button>
+            ))}
             <label>
               Button label
               <input
@@ -337,6 +435,17 @@ export function Journey({
           <div className="mailPreview" style={{ maxWidth: mobile ? 280 : 560 }}>
             <h3>{x.subject}</h3>
             <p style={{ whiteSpace: "pre-wrap" }}>{x.body}</p>
+            {blocks.map((b, j) =>
+              b.kind === "Divider" ? (
+                <hr key={j} />
+              ) : b.kind === "Heading" ? (
+                <h3 key={j}>{b.text}</h3>
+              ) : (
+                <p key={j} style={{ whiteSpace: "pre-wrap" }}>
+                  {b.text}
+                </p>
+              ),
+            )}
             <span
               style={{
                 background: x.color,
@@ -360,6 +469,7 @@ export function Journey({
                 [
                   "Subject: " + x.subject,
                   x.body,
+                  ...blocks.map((b) => (b.kind === "Divider" ? "---" : b.text)),
                   x.cta + " → " + x.url,
                   "[Preferences] · [Unsubscribe]",
                 ].join("\n\n"),

@@ -153,7 +153,9 @@ export function Marketplace({
               : k === "brevo"
                 ? brevo
                 : k === "google" && !import.meta.env.VITE_GOOGLE_CLIENT_ID
-                  ? "Demo only"
+                  ? signed
+                    ? "Bring OAuth client"
+                    : "Demo only"
                   : mode;
           const loaded =
             k === "dns"

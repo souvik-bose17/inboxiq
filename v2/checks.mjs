@@ -620,6 +620,7 @@ for (const provider of ["brevo", "hubspot"])
         const path = new URL(u).pathname,
           reply = Response.json.bind(Response);
         if (path === "/auth/v1/user") return reply({ id: "user" });
+        if (path === "/rest/v1/rpc/iq_review") return reply(JSON.parse(opts.body).op==="tick"?0:{reviews:[],permissions:[]});
         if (path === "/rest/v1/rpc/iq_ops") {
           const {op,p}=JSON.parse(opts.body)
           if(op==='started'||op==='finished')return reply(true)
@@ -847,3 +848,17 @@ test("support accepts validated requests, keeps message private and limits abuse
   assert.deepEqual(Object.keys(res.x), ["receipt"]);
   assert.equal(await call(), 429);
 });
+
+test("website buffer requires consent, deduplicates orders and clears on withdrawal",async()=>{
+ const {createTracker}=await import('./public/inboxiq-events.js')
+ const t=createTracker()
+ assert.equal(t.click("u1","intro"),false)
+ t.consent(true)
+ assert.equal(t.click("u1","intro"),true)
+ assert.equal(t.purchase("u1","o1",100),true)
+ assert.equal(t.purchase("u1","o1",100),false)
+ assert.throws(()=>t.click("u1","=unsafe"))
+ assert.equal(t.csv().split("\n").length,3)
+ t.consent(false)
+ assert.equal(t.csv().split("\n").length,1)
+})
