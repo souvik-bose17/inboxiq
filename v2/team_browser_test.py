@@ -14,7 +14,7 @@ with sync_playwright() as p:
   tid='e0000000-1111-2222-3333-444444444444'
   session=dict(access_token='mock-only',refresh_token='fake-refresh',user={'id':uid,'aud':'authenticated'},expires_at=int(time.time()+3600),token_type='bearer')
   page.add_init_script("localStorage.setItem('sb-fixture-auth-token',JSON.stringify("+json.dumps(session)+"))")
-  teams=[]; versions=[]
+  teams=[]; versions=[]; connected=True
   def serve(route):
    req=route.request
    url=req.url.split('?')[0]
@@ -22,7 +22,7 @@ with sync_playwright() as p:
     return route.fulfill(path=str(Path('dist/index.html').resolve()),content_type='text/html')
    if url=='https://inboxiq.test/api/sync':
     assert req.post_data_json['team']==tid
-    return route.fulfill(json=dict(ready=True,owner=True,modes=dict(brevo='private',hubspot='public'),items=[dict(provider='brevo',mode='private',report=dict(campaigns=[dict(name='Test newsletter',sent=18)]))]))
+    return route.fulfill(json=dict(ready=True,owner=True,modes=dict(brevo='private',hubspot='public'),items=[] if not connected else [dict(provider='brevo',mode='private',report=dict(campaigns=[dict(name='Test newsletter',sent=18)]))]))
    if req.method=='HEAD':return route.fulfill(status=204,headers={'X-InboxIQ-Brevo':'configured'})
    if not url.startswith('https://fixture.supabase.co/rest/v1/'):return route.abort()
    table=url.split('/')[-1]
@@ -64,8 +64,14 @@ with sync_playwright() as p:
   page.get_by_text('Test newsletter',exact=True).wait_for()
   page.get_by_role('button',name='Enable daily HubSpot reports').wait_for()
   verify()
+  connected=False
+  click('Reload status')
+  page.get_by_role('button',name='Enable daily Brevo reports').wait_for()
+  page.locator('.daily .brevo-notice').wait_for()
+  verify()
   click('View Brevo')
   page.get_by_role('button',name='Connect with Brevo').wait_for()
+  page.locator('#provider .brevo-notice').wait_for()
   verify()
   click('Studio')
   page.get_by_label('Editable draft').fill('Temporary')

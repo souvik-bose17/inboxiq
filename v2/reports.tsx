@@ -1,3 +1,4 @@
+import { BrevoNotice } from "./brevo-notice";
 import React, { useState as state, useRef, useEffect } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Row } from "./logic";
@@ -323,6 +324,7 @@ export function Reports({
                 campaign read access is requested. InboxIQ discards tokens after
                 each report. Save a workspace to keep the displayed numbers.
               </p>
+              <BrevoNotice />
               <button
                 className="primary"
                 disabled={busy || configured !== "ready"}

@@ -481,3 +481,11 @@ header span {
   cursor: pointer;
   color: #155f57;
 }
+.brevo-notice {
+  padding: 12px 14px;
+  border-left: 4px solid #137162;
+  background: #e9f8f4;
+  color: #102f35;
+  font-size: 14px;
+  line-height: 1.55;
+}

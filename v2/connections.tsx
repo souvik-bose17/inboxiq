@@ -1,3 +1,4 @@
+import { BrevoNotice } from "./brevo-notice";
 import React, { useEffect, useState, useRef } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Row } from "./logic";
@@ -283,6 +284,7 @@ export function Connections({
                       ? "Names and aggregate performance of up to 50 sent campaigns."
                       : "Contact totals and lead and customer counts. No contact list stored."}
                   </p>
+                  {p === "brevo" && info.owner && info.ready && mode && <BrevoNotice />}
                   {info.owner && info.ready && mode && (
                     <button
                       disabled={busy}
