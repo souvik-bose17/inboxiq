@@ -58,6 +58,12 @@ export function Reports({
     };
   }, [type]);
   async function authorize() {
+    if (
+      !confirm(
+        "By selecting OK you agree to the InboxIQ Terms of Service and acknowledge the Privacy Policy. Continue to Brevo?",
+      )
+    )
+      return;
     const win = window.open(
       "about:blank",
       "_blank",

@@ -953,7 +953,7 @@ function App({
         </p>
         {page === 5 && (
           <Marketplace
-            key={JSON.stringify([owner,space.id])}
+            key={JSON.stringify([owner, space.id])}
             db={db}
             title={space.title}
             team={space.id}
@@ -1555,6 +1555,19 @@ function App({
         <footer>
           InboxIQ　 /　 V2 preview　 ·　 No email is sent. Refresh clears
           unsaved edits.
+          <div>
+            <a href="/privacy.html" target="_blank" rel="noopener">
+              Privacy
+            </a>{" "}
+            ·{" "}
+            <a href="/terms.html" target="_blank" rel="noopener">
+              Terms
+            </a>{" "}
+            ·{" "}
+            <a href="/support.html" target="_blank" rel="noopener">
+              Support
+            </a>
+          </div>
         </footer>
       </main>
     </div>

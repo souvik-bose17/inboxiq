@@ -83,7 +83,10 @@ export function Connections({
       if (action === "start") {
         if (
           !confirm(
-            "Enable daily read-only " +
+            (provider === "brevo"
+              ? "By selecting OK you agree to the InboxIQ Terms of Service and acknowledge the Privacy Policy. "
+              : "") +
+              "Enable daily read-only " +
               name +
               " reports for " +
               title +
@@ -284,7 +287,9 @@ export function Connections({
                       ? "Names and aggregate performance of up to 50 sent campaigns."
                       : "Contact totals and lead and customer counts. No contact list stored."}
                   </p>
-                  {p === "brevo" && info.owner && info.ready && mode && <BrevoNotice />}
+                  {p === "brevo" && info.owner && info.ready && mode && (
+                    <BrevoNotice />
+                  )}
                   {info.owner && info.ready && mode && (
                     <button
                       disabled={busy}

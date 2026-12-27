@@ -753,3 +753,23 @@ test("HubSpot rejects excessive scopes and handles revoked credentials", async (
     ["complete", { id: "x", lease: "y", issue: "reauthorize" }],
   ]);
 });
+
+import supportIntake from './api/support.ts';
+test('support accepts validated requests, keeps message private and limits abuse',async t=>{
+ syncEnv(t);
+ const headers={origin:'https://inboxiq-v2.vercel.app','content-type':'application/json','x-forwarded-for':'192.0.2.1'};
+ const body={email:'test@example.invalid',topic:'Privacy',message:'testing request'};
+ const res={setHeader(){},status(n){this.n=n;return this},json(x){this.x=x}};
+ let count=0;
+ t.mock.method(globalThis,'fetch',async(u,o)=>{
+ const p=JSON.parse(o.body);assert.equal(p.rate_key.length,64);assert.equal(p.reply,body.email);
+ return Response.json(count++?null:'b0000000-1111-2222-3333-444444444444')
+ });
+ const call=async(extra={})=>{await supportIntake({method:'POST',headers,body,...extra},res);return res.n};
+ assert.equal(await call({method:'GET'}),405);
+ assert.equal(await call({headers:{...headers,origin:'https://example.org'}}),403);
+ assert.equal(await call({body:{...body,message:' '}}),400);
+ assert.equal(await call({body:{...body,website:'bot'}}),400);
+ assert.equal(await call(),201);assert.deepEqual(Object.keys(res.x),['receipt']);
+ assert.equal(await call(),429);
+});

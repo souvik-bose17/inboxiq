@@ -45,3 +45,16 @@ Use a developer project with marketplace distribution and OAuth. In the app conf
 - Check Vercel Cron Jobs and function logs for GET /api/sync during the 02:00 UTC hour. The daily worker claims up to 50 jobs within a 65-second start window, oldest first. Jobs attempted in the last 20 hours are skipped. Each lease lasts three minutes. At scale, monitor overdue jobs and move to a higher-throughput scheduler before promising daily updates. No automatic failure notifications yet.
 - A failed read retains the previous snapshot with its timestamp. Rate limits and temporary errors retry on the next eligible run. For expired grants disconnect, revoke access at the provider and reconnect. Disconnect deletes the current InboxIQ row immediately. Independently saved one-time versions remain.
 - To pause jobs, remove the schedule and redeploy. To roll back the UI, restore the prior V2 deployment. Keep the database and keys intact. Review provider grants separately. Never log authorization URLs, token bodies, secret headers or report content.
+
+## Support operations
+
+The public contact form writes via /api/support and the service-only iq_support_create function. On fresh installations apply supabase/support.sql once. No email notification is sent. The project operator should review the private queue in the Supabase dashboard regularly, verify identity before any account change, and avoid exposing request content in issue trackers. Treat messages as untrusted input. Contact the requester using a suitable support address without exposing personal addresses. Record resolution time in resolved_at and review resolved records for deletion. Never automatically delete accounts based on form submissions.
+
+For the operator only, run this in the Supabase SQL editor.
+
+```sql
+select id, created_at, topic, reply_to, message
+from iq_support.requests where resolved_at is null order by created_at;
+```
+
+Run python support_test.py after building to verify the static pages and a simulated form submission. Production hosts /terms.html, /privacy.html and /support.html. Confirm the operator, processing arrangements and retention commitments before any broader launch.
