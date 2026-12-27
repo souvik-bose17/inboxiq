@@ -55,14 +55,14 @@ Run `node InboxIQ-Brevo-Setup.mjs` on the same computer as Chrome with Node 22 o
 
 Set BREVO_CLIENT_ID and BREVO_CLIENT_SECRET in the Vercel production environment, with the secret marked sensitive. Redeploy. The exact redirect is https://inboxiq-v2.vercel.app/api/brevo. Never use a VITE_ prefix for client secrets. Sign in to InboxIQ and choose Campaigns → Brevo → Connect with Brevo. Check the permission on the consent screen before approving. Compare the result to a known sent campaign or confirm an empty account returns zero rows.
 
-The private app uses a popup, an account-bound five-minute state check in an HttpOnly cookie, and server-side code exchange. It rejects additional or missing scopes and discards tokens after the report. Each import requires a new authorization flow. No background sync, refresh-token storage, sending or external customer installation is enabled. Removing a displayed report does not remove saved workspace copies or revoke consent in Brevo. The next step for outside customers is a separate public PKCE app and provider review.
+The one-time private flow uses a popup, an account-bound five-minute state check in an HttpOnly cookie, and server-side code exchange. It rejects additional or missing scopes and discards tokens after the report. Each import requires a new authorization flow. No background sync, refresh-token storage, sending or external customer installation is enabled. Removing a displayed report does not remove saved workspace copies or revoke consent in Brevo. The next step for outside customers is a separate public PKCE app and provider review.
 
 ### Google Postmaster Tools v2
 
 1. In [Postmaster Tools](https://postmaster.google.com/) add a sending domain you control. Add the exact verification TXT or CNAME issued by Google without replacing existing SPF, DMARC or DKIM records. Verify ownership or obtain access from the verified owner.
 2. Enable the Gmail Postmaster Tools API in the relevant Google Cloud project. Configure the OAuth audience and consent screen. Add the authorized Google account as a test user if required. Create a Web application client with JavaScript origin `https://inboxiq-v2.vercel.app`. Use the public client ID as Vercel production variable `VITE_GOOGLE_CLIENT_ID` and rebuild. No client secret is used by this browser flow.
 3. Open Delivery → Google Postmaster Tools, enter the verified domain, load Google sign-in and authorize read-only traffic access. The browser queries Google's v2 domainStats endpoint for the previous 14 complete UTC dates. The access token is used in memory. Review spam and SPF, DKIM and DMARC rates against the Google UI. Check consent cancellation, 403, no data, missing days and pagination. The internal review flags are 0.1% and 0.3% spam. Low volume can suppress results and data may lag. No estimate is substituted.
-4. Before wider distribution review Google app verification, privacy policy and consent obligations. The public pilot has no background refresh token store.
+4. Before wider distribution review Google app verification, privacy policy and consent obligations. The Postmaster pilot has no background refresh token store.
 
 [Google verification](https://support.google.com/mail/answer/9981691) · [Query contract](https://developers.google.com/workspace/gmail/postmaster/reference/rest/v2/domains.domainStats/query) · [Brevo reference](https://developers.brevo.com/reference/get-email-campaigns)
 
@@ -72,7 +72,7 @@ Run npm ci, npm test, npm run build and browser_test.py with Python Playwright a
 
 Run `newman run InboxIQ-Smoke.postman_collection.json` for credential-free checks. An unsigned AI call can return 503 outside the enabled region. A 204 capability response alone cannot validate inference. Keep the separate authenticated generation collection in a private staging environment. Never run paid model requests without budget authorization.
 
-Release gates include desktop and mobile flows, cross-user isolation, explicit save and delete, no credential persistence, failed provider behavior and signed-in checks. Keep the V1 Pages site and V2 deployment independent. If regressions occur restore the previous Vercel deployment and retain the additive SQL schema. If isolation fails revoke app grants immediately, investigate access and follow incident response before restoring service. Review Supabase's leaked-password protection warning before adding password login.
+Release gates include desktop and mobile flows, cross-user isolation, explicit save and delete, no one-time credential persistence, failed provider behavior and signed-in checks. Keep the V1 Pages site and V2 deployment independent. If regressions occur restore the previous Vercel deployment and retain the additive SQL schema. If isolation fails revoke app grants immediately, investigate access and follow incident response before restoring service. Review Supabase's leaked-password protection warning before adding password login.
 
 ## Verification log · 26 December 2026
 
@@ -131,10 +131,10 @@ The pilot allows ten owned workspaces and ten immutable versions per workspace, 
 
 ### Marketplace
 
-Open Integrations and search or filter by Email, CRM or Delivery. Brevo launches a private, read-only authorization flow for each report. HubSpot accepts a one-request service key. Google shows a fictional demo until configured. DNS runs public lookups. Campaign and audience CSV imports support manual column mapping. A report in the working copy can be historical. It does not imply a persistent connection. No automatic synchronization, shared credentials, bulk sending, public OAuth distribution or third-party app installation is enabled.
+Open Integrations and search or filter by Email, CRM or Delivery. Brevo launches a private, read-only authorization flow for each report. HubSpot accepts a one-request service key. Google shows a fictional demo until configured. DNS runs public lookups. Campaign and audience CSV imports support manual column mapping. A report in the working copy can be historical. It does not imply a persistent connection. For optional owner-managed daily snapshots and public app registration see [OAUTH.md](OAUTH.md). Sending remains disabled.
 
 ### Deployment and validation
 
-After setup.sql and workspaces.sql, apply supabase/teams.sql and supabase/team-index.sql once on a fresh installation. Existing installations keep the personal tables. Team membership is enforced by PostgreSQL row policies and a composite owner reference. Test with supabase/test-teams.sql in a rollback transaction. Provider requests with a workspace ID check membership using the signed-in user's token. The Brevo proof includes the workspace. Credentials remain per request.
+After setup.sql and workspaces.sql, apply supabase/teams.sql and supabase/team-index.sql once on a fresh installation. Existing installations keep the personal tables. Team membership is enforced by PostgreSQL row policies and a composite owner reference. Test with supabase/test-teams.sql in a rollback transaction. Provider requests with a workspace ID check membership using the signed-in user's token. The Brevo proof includes the workspace. One-time credentials remain per request.
 
 Use npm test, npm run build and browser_test.py. To run team_browser_test.py separately, build with VITE_SUPABASE_URL=https://fixture.supabase.co and VITE_SUPABASE_ANON_KEY=fake. This test intercepts all network traffic and covers creating a workspace, switching, saving and restoring a draft, opening a provider and returning to a clean personal copy. Rebuild with real project settings before publishing. For rollback restore the prior V2 build and retain the additive database tables. Avoid dropping customer data.

@@ -1,0 +1,31 @@
+begin;
+do $$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); t uuid; params jsonb; job jsonb;
+begin
+ insert into auth.users(id) values(a),(b),(c);
+ insert into public.iq_teams(owner,slot,title) values(a,1,'Fixture') returning id into t;
+ insert into public.iq_members(team,owner,member,privilege) values(t,a,b,'editor');
+ params:=jsonb_build_object('actor',a,'team',t,'provider','brevo','mode','private','sealed','fictional');
+ set local role anon;
+ begin perform * from iq_jobs.sources;raise exception 'read leak';exception when insufficient_privilege then null;end;
+ begin perform public.iq_job('due','{}');raise exception 'key leak';exception when insufficient_privilege then null;end;
+ reset role;
+ set local role authenticated;
+ begin perform public.iq_job('list',params);raise exception 'browser read';exception when insufficient_privilege then null;end;
+ reset role;
+ set local role service_role;
+ if public.iq_job('connect',params)<>'true' then raise exception 'link';end if;
+ if public.iq_job('connect',params)<>'false' then raise exception 'overwrite';end if;
+ begin perform public.iq_job('disconnect',params||jsonb_build_object('actor',b));raise exception 'editor override';exception when insufficient_privilege then null;end;
+ begin perform public.iq_job('list',params||jsonb_build_object('actor',c));raise exception 'outsider';exception when insufficient_privilege then null;end;
+ job:=public.iq_job('manual',params);
+ if job->>'sealed' is distinct from 'fictional' or public.iq_job('manual',params) is not null then raise exception 'lock';end if;
+ if public.iq_job('rotate',job||'{"sealed":"rotated"}')<>'true' then raise exception 'rotation';end if;
+ if public.iq_job('complete',job||'{"report":{"n":0}}')<>'true' then raise exception 'completion';end if;
+ if public.iq_job('list',params||jsonb_build_object('actor',b))#>>'{0,report,n}' is distinct from '0' or (public.iq_job('list',params)->0)?'sealed' then raise exception 'report';end if;
+ perform public.iq_job('disconnect',params);
+ if public.iq_job('complete',job)<>'false' then raise exception 'stale update';end if;
+ reset role;
+end $$;
+select 'sync checks passed' as result;
+rollback;

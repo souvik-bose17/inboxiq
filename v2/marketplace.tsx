@@ -1,3 +1,5 @@
+import { Connections } from "./connections";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import React, { useState as state, useEffect } from "react";
 import {
   ArrowRight,
@@ -65,6 +67,9 @@ const items = [
 ] as const;
 export function Marketplace({
   signed,
+  db,
+  team,
+  title,
   reports,
   nav,
   sample,
@@ -72,6 +77,9 @@ export function Marketplace({
   checked,
 }: {
   signed: boolean;
+  db: SupabaseClient | null;
+  team: string;
+  title: string;
   reports: Row;
   nav: (i: number, key: string) => void;
   sample: boolean;
@@ -123,9 +131,19 @@ export function Marketplace({
       </div>
       <p>
         {signed
-          ? "Report access is on demand. Each person uses their own authorization. Saving a shared version includes displayed reports."
+          ? "Choose recurring access or run a one-time report. Saving a workspace version includes displayed one-time reports."
           : "Sign in through Workspace settings for provider reports. You can try file imports, DNS checks and the Postmaster demo now."}
       </p>
+      {signed && db && (
+        <Connections
+          db={db}
+          team={team}
+          title={title}
+          category={category}
+          q={q}
+        />
+      )}
+      <h3>One-time reports and imports</h3>
       <div className="sources">
         {matches.map(([title, cat, mode, desc, label, i, k]) => {
           const provider = ["brevo", "hubspot", "google"].includes(k);

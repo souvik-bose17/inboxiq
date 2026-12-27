@@ -579,3 +579,177 @@ test("Provider handlers check membership before sending upstream requests", asyn
   assert.equal(await hs(req, res), 403);
   assert.equal(checks, 2);
 });
+
+import syncHandler, { seal, unseal, exchange, syncOne } from "./api/sync.ts";
+import { createHash as hashProof } from "node:crypto";
+
+test("Sync token belongs to one workspace and provider", () => {
+  const key = "ab".repeat(32),
+    token = seal("example", "studio", key);
+  assert.equal(unseal(token, "studio", key), "example");
+  assert.throws(() => unseal(token, "another", key));
+  assert.throws(() => unseal(token, "studio", "cc".repeat(32)));
+});
+function syncEnv(t) {
+  const old = process.env;
+  process.env = {
+    ...old,
+    VITE_SUPABASE_URL: "https://fixture.supabase.co",
+    VITE_SUPABASE_ANON_KEY: "fixture",
+    SUPABASE_SECRET_KEY: "fixture",
+    IQ_SYNC_KEY: "aa".repeat(32),
+    IQ_WORKER_KEY: "bb".repeat(32),
+    CRON_SECRET: "job",
+    BREVO_PUBLIC_CLIENT_ID: "public-example",
+    HUBSPOT_CLIENT_ID: "example",
+    HUBSPOT_CLIENT_SECRET: "example",
+  };
+  t.after(() => (process.env = old));
+}
+test("Public Brevo consent, PKCE, initial report and scheduled rotation", async (t) => {
+  syncEnv(t);
+  let job,
+    proof,
+    done = 0,
+    rotations = 0,
+    requested = 0;
+  t.mock.method(globalThis, "fetch", async (u, opts) => {
+    const path = new URL(u).pathname,
+      reply = Response.json.bind(Response);
+    if (path === "/auth/v1/user") return reply({ id: "user" });
+    if (path === "/rest/v1/rpc/iq_job") {
+      const { op, p } = JSON.parse(opts.body);
+      if (op === "connect") {
+        job = { ...p, owner: "user", id: "test", lease: "one" };
+        return reply(true);
+      }
+      if (op === "manual" || op === "due") return reply(done >= 2 ? null : job);
+      if (op === "rotate") {
+        rotations++;
+        job.sealed = p.sealed;
+        return reply(true);
+      }
+      if (op === "complete") {
+        assert.equal(p.report.campaigns[0].name, "Example");
+        assert.ok(!JSON.stringify(p).includes("excluded"));
+        done++;
+        return reply(true);
+      }
+    }
+    if (path.endsWith("/token")) {
+      requested++;
+      if (requested === 1)
+        assert.equal(
+          hashProof("sha256")
+            .update(opts.body.get("code_verifier"))
+            .digest("base64url"),
+          proof,
+        );
+      else assert.equal(opts.body.get("refresh_token"), "token1");
+      return reply({
+        access_token: "access",
+        token_type: "Bearer",
+        scope: "campaigns.email:read",
+        refresh_token: "token" + requested,
+      });
+    }
+    if (path === "/v3/emailCampaigns") {
+      assert.equal(rotations, done);
+      return reply({
+        campaigns: [{ name: "Example", htmlContent: "excluded" }],
+      });
+    }
+    throw Error(path);
+  });
+  async function call(action, extra = {}, cookies = {}, auth = "fixture") {
+    const res = {
+      headers: {},
+      setHeader(k, v) {
+        this.headers[k] = v;
+      },
+      status(n) {
+        this.code = n;
+        return this;
+      },
+      json(data) {
+        this.data = data;
+      },
+    };
+    await syncHandler(
+      {
+        method: action ? "POST" : "GET",
+        headers: {
+          origin: "https://inboxiq-v2.vercel.app",
+          "content-type": "application/json",
+          authorization: "Bearer " + auth,
+        },
+        body: { action, provider: "brevo", ...extra },
+        cookies,
+      },
+      res,
+    );
+    return res;
+  }
+  assert.equal((await call()).code, 401);
+  const start = await call("start");
+  assert.equal(start.code, 200);
+  const q = new URL(start.data.url).searchParams;
+  proof = q.get("code_challenge");
+  assert.equal(q.get("code_challenge_method"), "S256");
+  const cookie = start.headers["Set-Cookie"];
+  assert.match(cookie, /HttpOnly; Secure/);
+  const cookies = { "__Host-iq-link": cookie.split(";")[0].split("=")[1] };
+  assert.equal(
+    (await call("finish", { code: "fake", state: "wrong" }, cookies)).code,
+    403,
+  );
+  assert.equal(requested, 0);
+  assert.deepEqual(
+    (await call("finish", { code: "fake", state: q.get("state") }, cookies))
+      .data,
+    { ok: true },
+  );
+  assert.deepEqual((await call(null, {}, {}, "job")).data, {
+    processed: 1,
+    failed: 0,
+  });
+  assert.equal(done, 2);
+  assert.equal(
+    unseal(job.sealed, JSON.stringify(["user", "", "brevo", "public"])),
+    "token2",
+  );
+});
+test("HubSpot rejects excessive scopes and handles revoked credentials", async (t) => {
+  syncEnv(t);
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      token_type: "bearer",
+      access_token: "test",
+      scopes: [
+        "oauth",
+        "crm.objects.contacts.read",
+        "crm.objects.contacts.write",
+      ],
+    }),
+  );
+  await assert.rejects(
+    exchange("hubspot", "public", { refresh_token: "example" }),
+    /reauthorize/,
+  );
+  const calls = [];
+  const job = {
+    id: "x",
+    lease: "y",
+    owner: "a",
+    provider: "hubspot",
+    mode: "public",
+    sealed: seal("old", JSON.stringify(["a", "", "hubspot", "public"])),
+  };
+  assert.equal(
+    await syncOne(job, undefined, async (op, p) => calls.push([op, p])),
+    false,
+  );
+  assert.deepEqual(calls, [
+    ["complete", { id: "x", lease: "y", issue: "reauthorize" }],
+  ]);
+});

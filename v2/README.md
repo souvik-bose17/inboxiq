@@ -39,3 +39,7 @@ Studio and Growth request a list of configured providers with HEAD /api/generate
 - OpenAI requires OPENAI_API_KEY. Optional OPENAI_MODEL defaults to gpt-5.4-mini. Do not configure paid access without budget approval.
 
 Use Vercel Secret environment variables for keys, never VITE_ variables. Restrict test use to controlled accounts before connecting billing. The public prototype has no per-user cost ledger. Only the selected provider receives the submitted brief. No subscriber CSV is posted to the inference endpoint. The built-in personal information checks are not exhaustive. The automated provider tests use simulated network responses and do not exercise live billing or keys. The Postman provider variable defaults to gemini. Select an available provider and use sample data only.
+
+## Recurring reports
+
+See [OAUTH.md](OAUTH.md) for server setup, public app registration, permissions, retention, launch checks and rollback.

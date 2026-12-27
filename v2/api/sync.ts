@@ -1,0 +1,458 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  createHash,
+  timingSafeEqual,
+} from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+type Data = Record<string, any>;
+const origin = "https://inboxiq-v2.vercel.app",
+  callback = origin + "/api/sync",
+  cookie = "__Host-iq-link";
+const brevo = "https://oauth.brevo.com/realms/partner/oauth/";
+const idPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const random = () => randomBytes(32).toString("base64url");
+function cfg(provider: string, mode: string) {
+  const e = process.env;
+  if (
+    provider === "hubspot" &&
+    mode === "public" &&
+    e.HUBSPOT_CLIENT_ID &&
+    e.HUBSPOT_CLIENT_SECRET
+  )
+    return {
+      client_id: e.HUBSPOT_CLIENT_ID,
+      client_secret: e.HUBSPOT_CLIENT_SECRET,
+      authorize: "https://app.hubspot.com/oauth/authorize",
+      token: "https://api.hubspot.com/oauth/v3/token",
+      scope: "oauth crm.objects.contacts.read",
+      redirect_uri: callback,
+    };
+  if (provider === "brevo") {
+    const base = {
+      authorize: brevo + "authorize",
+      token: brevo + "token",
+      scope: "campaigns.email:read",
+    };
+    if (mode === "public" && e.BREVO_PUBLIC_CLIENT_ID)
+      return {
+        ...base,
+        client_id: e.BREVO_PUBLIC_CLIENT_ID,
+        client_secret: "",
+        redirect_uri: callback,
+      };
+    if (mode === "private" && e.BREVO_CLIENT_ID && e.BREVO_CLIENT_SECRET)
+      return {
+        ...base,
+        client_id: e.BREVO_CLIENT_ID,
+        client_secret: e.BREVO_CLIENT_SECRET,
+        redirect_uri: origin + "/api/brevo",
+      };
+  }
+  return null;
+}
+const ready = () =>
+  !!(
+    process.env.SUPABASE_SECRET_KEY &&
+    [process.env.IQ_SYNC_KEY, process.env.IQ_WORKER_KEY].every((x) =>
+      /^[a-f0-9]{64}$/i.test(x || ""),
+    ) &&
+    process.env.CRON_SECRET
+  );
+export function seal(
+  value: string,
+  context: string,
+  key = process.env.IQ_SYNC_KEY!,
+) {
+  const iv = randomBytes(12),
+    c = createCipheriv("aes-256-gcm", Buffer.from(key, "hex"), iv);
+  c.setAAD(Buffer.from(context));
+  return Buffer.concat([
+    iv,
+    c.update(value, "utf8"),
+    c.final(),
+    c.getAuthTag(),
+  ]).toString("base64url");
+}
+export function unseal(
+  value: string,
+  context: string,
+  key = process.env.IQ_SYNC_KEY!,
+) {
+  const b = Buffer.from(value, "base64url"),
+    d = createDecipheriv(
+      "aes-256-gcm",
+      Buffer.from(key, "hex"),
+      b.subarray(0, 12),
+    );
+  d.setAAD(Buffer.from(context));
+  d.setAuthTag(b.subarray(-16));
+  return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]).toString(
+    "utf8",
+  );
+}
+function binding(x: Data) {
+  return JSON.stringify([x.owner, x.team || "", x.provider, x.mode]);
+}
+export function authorize(provider: string, mode: string) {
+  const c = cfg(provider, mode);
+  if (!c) throw Error("pending");
+  const state = random(),
+    verifier = random();
+  const q = new URLSearchParams({
+    response_type: "code",
+    client_id: c.client_id,
+    scope: c.scope,
+    redirect_uri: c.redirect_uri,
+    state,
+  });
+  if (!c.client_secret) {
+    q.set("code_challenge_method", "S256");
+    q.set(
+      "code_challenge",
+      createHash("sha256").update(verifier).digest("base64url"),
+    );
+  }
+  return {
+    url: c.authorize + "?" + q.toString().replaceAll("+", "%20"),
+    state,
+    verifier,
+  };
+}
+export async function exchange(
+  provider: string,
+  mode: string,
+  grant: { refresh_token: string } | { code: string; verifier: string },
+) {
+  const c = cfg(provider, mode);
+  if (!c) throw Error("reauthorize");
+  const body = new URLSearchParams({ client_id: c.client_id });
+  if (c.client_secret) body.set("client_secret", c.client_secret);
+  if ("code" in grant) {
+    body.set("grant_type", "authorization_code");
+    body.set("code", grant.code);
+    body.set("redirect_uri", c.redirect_uri);
+    if (!c.client_secret) body.set("code_verifier", grant.verifier);
+  } else {
+    body.set("grant_type", "refresh_token");
+    body.set("refresh_token", grant.refresh_token);
+  }
+  const r = await fetch(c.token, {
+    method: "POST",
+    body,
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok)
+    throw Error(
+      r.status === 429 ? "limit" : r.status >= 500 ? "retry" : "reauthorize",
+    );
+  const g = await r.json();
+  const scopes: string[] = Array.isArray(g.scopes)
+    ? g.scopes
+    : String(g.scope || "")
+        .trim()
+        .split(/\s+/);
+  const required =
+    provider === "brevo" ? "campaigns.email:read" : "crm.objects.contacts.read";
+  if (
+    !scopes.includes(required) ||
+    scopes.some((s) => !c.scope.split(" ").includes(s)) ||
+    typeof g.access_token !== "string" ||
+    !g.access_token ||
+    !/^bearer$/i.test(g.token_type)
+  )
+    throw Error("reauthorize");
+  const refresh =
+    g.refresh_token || ("refresh_token" in grant ? grant.refresh_token : null);
+  if (typeof refresh !== "string" || !refresh) throw Error("reauthorize");
+  return { access: g.access_token as string, refresh: refresh as string };
+}
+export async function report(provider: string, access: string) {
+  const signal = AbortSignal.timeout(16000);
+  async function get(url: string, body?: Data) {
+    const r = await fetch(url, {
+      redirect: "error",
+      signal,
+      headers: {
+        Authorization: "Bearer " + access,
+        "Content-Type": "application/json",
+      },
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+    });
+    if (!r.ok)
+      throw Error(
+        [401, 403].includes(r.status)
+          ? "reauthorize"
+          : r.status === 429
+            ? "limit"
+            : "retry",
+      );
+    return r.json();
+  }
+  if (provider === "brevo") {
+    const data = await get(
+      "https://api.brevo.com/v3/emailCampaigns?status=sent&statistics=globalStats&limit=50&sort=desc&excludeHtmlContent=true",
+    );
+    if (!Array.isArray(data.campaigns)) throw Error("retry");
+    return {
+      campaigns: data.campaigns.slice(0, 50).map((x: Data) => {
+        const stats = x.statistics?.globalStats;
+        const row: Data = { name: String(x.name ?? x.id).slice(0, 160) };
+        for (const k of [
+          "sent",
+          "delivered",
+          "uniqueViews",
+          "uniqueClicks",
+          "complaints",
+          "hardBounces",
+          "softBounces",
+          "unsubscriptions",
+        ])
+          row[k] =
+            Number.isSafeInteger(stats?.[k]) && stats[k] >= 0 ? stats[k] : null;
+        return row;
+      }),
+    };
+  }
+  if (provider !== "hubspot") throw Error("reauthorize");
+  const counts: Data = {};
+  for (const stage of ["all", "lead", "customer"]) {
+    const data = await get(
+      "https://api.hubapi.com/crm/v3/objects/contacts/search",
+      {
+        limit: 1,
+        properties: ["hs_object_id"],
+        filterGroups:
+          stage === "all"
+            ? []
+            : [
+                {
+                  filters: [
+                    {
+                      propertyName: "lifecyclestage",
+                      operator: "EQ",
+                      value: stage,
+                    },
+                  ],
+                },
+              ],
+      },
+    );
+    if (!Number.isSafeInteger(data.total) || data.total < 0)
+      throw Error("retry");
+    counts[stage] = data.total;
+  }
+  return counts;
+}
+async function rpc(op: string, p: Data) {
+  const key = process.env.SUPABASE_SECRET_KEY!;
+  const r = await fetch(
+    process.env.VITE_SUPABASE_URL! + "/rest/v1/rpc/iq_job",
+    {
+      method: "POST",
+      redirect: "error",
+      headers: { apikey: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ op, p }),
+      signal: AbortSignal.timeout(6000),
+    },
+  );
+  if (!r.ok) throw Error("storage");
+  return r.json();
+}
+export async function syncOne(x: Data, access?: string, run = rpc) {
+  const mark = { id: x.id, lease: x.lease };
+  try {
+    if (!access) {
+      const context = binding(x);
+      const old = unseal(x.sealed, context);
+      const grant = await exchange(x.provider, x.mode, { refresh_token: old });
+      if (
+        !(await run("rotate", {
+          ...mark,
+          sealed: seal(grant.refresh, context),
+        }))
+      )
+        return false;
+      access = grant.access;
+    }
+    const data = await report(x.provider, access);
+    return await run("complete", { ...mark, report: data });
+  } catch (e) {
+    const issue =
+      e instanceof Error && ["limit", "reauthorize"].includes(e.message)
+        ? e.message
+        : "retry";
+    await run("complete", { ...mark, issue });
+    return false;
+  }
+}
+function popup(res: any) {
+  const nonce = random();
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'none'; script-src 'nonce-" +
+      nonce +
+      "'; frame-ancestors 'none'; base-uri 'none'",
+  );
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  return res
+    .status(200)
+    .send(
+      `<!doctype html><title>InboxIQ authorization</title>Return to InboxIQ. If this window stays open, close it and retry.<script nonce="${nonce}">const q=new URLSearchParams(location.search);history.replaceState(null,'','/api/sync');if(window.opener){window.opener.postMessage({type:'iq-sync',state:q.get('state'),code:q.has('error')?null:q.get('code')},'${origin}');window.close()}</script>`,
+    );
+}
+export default async function handler(req: any, res: any) {
+  res.setHeader("Cache-Control", "private, no-store");
+  const fail = (n: number) => res.status(n).json({ error: "Sync unavailable" });
+  const json = (x: Data) => res.status(200).json(x);
+  try {
+    if (req.method === "GET") {
+      if (req.query?.state && (req.query.error || req.query.code))
+        return popup(res);
+      const auth = Buffer.from(req.headers.authorization || ""),
+        expected = Buffer.from("Bearer " + process.env.CRON_SECRET);
+      if (
+        !process.env.CRON_SECRET ||
+        auth.length !== expected.length ||
+        !timingSafeEqual(auth, expected)
+      )
+        return fail(401);
+      if (!ready()) return json({ inactive: true });
+      let processed = 0,
+        failed = 0;
+      const deadline = Date.now() + 65000;
+      while (processed < 50 && Date.now() < deadline) {
+        const x = await rpc("due", {});
+        if (!x) break;
+        if (!(await syncOne(x))) failed++;
+        processed++;
+      }
+      return json({ processed, failed });
+    }
+    if (req.method !== "POST") return fail(405);
+    const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+    if (!token) return fail(401);
+    if (
+      req.headers.origin !== origin ||
+      !req.headers["content-type"]?.startsWith("application/json")
+    )
+      return fail(403);
+    const { team = "", provider, action, code, state } = req.body || {};
+    if (typeof team !== "string" || (team && !idPattern.test(team)))
+      return fail(400);
+    const client = createClient(
+      process.env.VITE_SUPABASE_URL!,
+      process.env.VITE_SUPABASE_ANON_KEY!,
+      { global: { headers: { Authorization: "Bearer " + token } } },
+    );
+    const user = (await client.auth.getUser(token)).data.user;
+    if (!user) return fail(401);
+    let owner = true;
+    if (team) {
+      const { data } = await client
+        .from("iq_teams")
+        .select("owner")
+        .eq("id", team)
+        .maybeSingle();
+      if (!data) return fail(403);
+      owner = data.owner === user.id;
+    }
+    const ctx = { actor: user.id, team, provider };
+    const modes = {
+      brevo: cfg("brevo", "public")
+        ? "public"
+        : cfg("brevo", "private")
+          ? "private"
+          : null,
+      hubspot: cfg("hubspot", "public") ? "public" : null,
+    };
+    if (action === "list")
+      return json({
+        ready: ready(),
+        modes,
+        owner,
+        items: ready() ? await rpc("list", { actor: user.id, team }) : [],
+      });
+    if (!owner) return fail(403);
+    if (provider !== "brevo" && provider !== "hubspot") return fail(400);
+    if (!ready()) return fail(503);
+    if (action === "disconnect")
+      return json({ removed: await rpc("disconnect", ctx) });
+    let access: string | undefined, linked: string | undefined;
+    if (action === "start" || action === "finish") {
+      const mode = modes[provider as keyof typeof modes];
+      if (!mode) return fail(503);
+      const context = binding({ ...ctx, owner: user.id, mode });
+      const set = (value: string, age: number) =>
+        res.setHeader(
+          "Set-Cookie",
+          cookie +
+            "=" +
+            value +
+            "; HttpOnly; Secure; Path=/; SameSite=Strict; Max-Age=" +
+            age,
+        );
+      if (action === "start") {
+        const flow = authorize(provider, mode);
+        set(
+          seal(
+            JSON.stringify({
+              state: flow.state,
+              verifier: flow.verifier,
+              exp: Date.now() + 300000,
+            }),
+            context,
+            process.env.IQ_WORKER_KEY,
+          ),
+          300,
+        );
+        return json({ url: flow.url });
+      }
+      set("", 0);
+      let proof;
+      try {
+        proof = JSON.parse(
+          unseal(
+            req.cookies?.[cookie] || "",
+            context,
+            process.env.IQ_WORKER_KEY,
+          ),
+        );
+      } catch {
+        return fail(403);
+      }
+      if (
+        proof.exp < Date.now() ||
+        proof.state !== state ||
+        typeof code !== "string" ||
+        !code ||
+        code.length > 4096
+      )
+        return fail(403);
+      const grant = await exchange(provider, mode, {
+        code,
+        verifier: proof.verifier,
+      });
+      linked = seal(grant.refresh, context);
+      if (
+        !(await rpc("connect", {
+          ...ctx,
+          mode,
+          sealed: linked,
+        }))
+      )
+        return fail(409);
+      access = grant.access;
+    } else if (action !== "refresh") return fail(400);
+    const job = await rpc("manual", ctx);
+    if (!job) return fail(409);
+    return json({
+      ok: await syncOne(job, job.sealed === linked ? access : undefined),
+    });
+  } catch (e) {
+    return fail(e instanceof Error && e.message === "reauthorize" ? 403 : 502);
+  }
+}

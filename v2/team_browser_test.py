@@ -20,6 +20,9 @@ with sync_playwright() as p:
    url=req.url.split('?')[0]
    if url=='https://inboxiq.test/':
     return route.fulfill(path=str(Path('dist/index.html').resolve()),content_type='text/html')
+   if url=='https://inboxiq.test/api/sync':
+    assert req.post_data_json['team']==tid
+    return route.fulfill(json=dict(ready=True,owner=True,modes=dict(brevo='private',hubspot='public'),items=[dict(provider='brevo',mode='private',report=dict(campaigns=[dict(name='Test newsletter',sent=18)]))]))
    if req.method=='HEAD':return route.fulfill(status=204,headers={'X-InboxIQ-Brevo':'configured'})
    if not url.startswith('https://fixture.supabase.co/rest/v1/'):return route.abort()
    table=url.split('/')[-1]
@@ -56,7 +59,12 @@ with sync_playwright() as p:
   page.get_by_label('Version name').fill('Draft review')
   click('Save version')
   page.get_by_text('Saved to Test studio.').wait_for()
-  click('Integrations');click('View Brevo')
+  click('Integrations')
+  open_panel('Latest Brevo report')
+  page.get_by_text('Test newsletter',exact=True).wait_for()
+  page.get_by_role('button',name='Enable daily HubSpot reports').wait_for()
+  verify()
+  click('View Brevo')
   page.get_by_role('button',name='Connect with Brevo').wait_for()
   verify()
   click('Studio')

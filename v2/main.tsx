@@ -953,6 +953,10 @@ function App({
         </p>
         {page === 5 && (
           <Marketplace
+            key={JSON.stringify([owner,space.id])}
+            db={db}
+            title={space.title}
+            team={space.id}
             signed={!!db && !!owner}
             nav={launch}
             reports={reports}
