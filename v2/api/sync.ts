@@ -246,10 +246,10 @@ export async function report(provider: string, access: string) {
   }
   return counts;
 }
-async function rpc(op: string, p: Data) {
+async function rpc(op: string, p: Data, endpoint = "iq_job") {
   const key = process.env.SUPABASE_SECRET_KEY!;
   const r = await fetch(
-    process.env.VITE_SUPABASE_URL! + "/rest/v1/rpc/iq_job",
+    process.env.VITE_SUPABASE_URL! + "/rest/v1/rpc/" + endpoint,
     {
       method: "POST",
       redirect: "error",
@@ -321,6 +321,7 @@ export default async function handler(req: any, res: any) {
       )
         return fail(401);
       if (!ready()) return json({ inactive: true });
+      await rpc("started", {}, "iq_ops").catch(() => {});
       let processed = 0,
         failed = 0;
       const deadline = Date.now() + 65000;
@@ -330,6 +331,7 @@ export default async function handler(req: any, res: any) {
         if (!(await syncOne(x))) failed++;
         processed++;
       }
+      await rpc("finished", {}, "iq_ops");
       return json({ processed, failed });
     }
     if (req.method !== "POST") return fail(405);
@@ -361,6 +363,35 @@ export default async function handler(req: any, res: any) {
       owner = data.owner === user.id;
     }
     const ctx = { actor: user.id, team, provider };
+    if (action === "monitor") {
+      const data = await rpc(action, ctx, "iq_ops");
+      return json({ ...data, ready: ready(), owner });
+    }
+    if (["tickets", "ticket", "updateTicket"].includes(action)) {
+      if (team) return fail(403);
+      const { id, page = 0, status, revision } = req.body;
+      if (
+        action !== "tickets" &&
+        (typeof id !== "string" || !idPattern.test(id))
+      )
+        return fail(400);
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000000)
+        return fail(400);
+      if (
+        action === "updateTicket" &&
+        (!Number.isSafeInteger(revision) ||
+          !["Open", "In progress", "Resolved"].includes(status))
+      )
+        return fail(400);
+      const result = await rpc(
+        action,
+        { actor: user.id, page, id, status, revision },
+        "iq_ops",
+      );
+      if (result == null) return fail(403);
+      if (result === false) return fail(409);
+      return json({ result });
+    }
     const modes = {
       brevo: cfg("brevo", "public")
         ? "public"

@@ -21,6 +21,14 @@ with sync_playwright() as p:
    if url=='https://inboxiq.test/':
     return route.fulfill(path=str(Path('dist/index.html').resolve()),content_type='text/html')
    if url=='https://inboxiq.test/api/sync':
+    action=req.post_data_json['action']
+    if action=='monitor':
+     return route.fulfill(json=dict(ready=True,owner=True,operator=not req.post_data_json['team'],sources=[dict(provider='hubspot',issue='retry',mode='public')],events=[dict(id=1,event='Sync failed',provider='hubspot',happened='2026-12-01T02:00:00Z')]))
+    if action=='tickets':return route.fulfill(json=dict(result=[dict(id=tid,topic='Privacy',revision=0,created_at='2026-12-01T02:00:00Z')]))
+    if action=='ticket':return route.fulfill(json=dict(result=dict(message='Fictional request',reply='tester@example.invalid')))
+    if action=='updateTicket':
+     assert req.post_data_json['status']=='Resolved'
+     return route.fulfill(json=dict(result=True))
     assert req.post_data_json['team']==tid
     return route.fulfill(json=dict(ready=True,owner=True,modes=dict(brevo='private',hubspot='public'),items=[] if not connected else [dict(provider='brevo',mode='private',report=dict(campaigns=[dict(name='Test newsletter',sent=18)]))]))
    if req.method=='HEAD':return route.fulfill(status=204,headers={'X-InboxIQ-Brevo':'configured'})
@@ -47,6 +55,15 @@ with sync_playwright() as p:
   def verify():
    assert not errors,errors
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  click('Sync monitor')
+  page.locator('.log').get_by_text('Sync failed',exact=True).wait_for()
+  verify()
+  click('Tickets')
+  click('Read '+tid[:8])
+  page.get_by_text('Fictional request').wait_for()
+  click('Mark Resolved')
+  verify()
+  click('Dashboard')
   open_panel('Workspaces · Personal')
   page.get_by_label('New workspace name').fill('Test studio')
   click('Create workspace')

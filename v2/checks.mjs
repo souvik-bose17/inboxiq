@@ -620,6 +620,13 @@ for (const provider of ["brevo", "hubspot"])
         const path = new URL(u).pathname,
           reply = Response.json.bind(Response);
         if (path === "/auth/v1/user") return reply({ id: "user" });
+        if (path === "/rest/v1/rpc/iq_ops") {
+          const {op,p}=JSON.parse(opts.body)
+          if(op==='started'||op==='finished')return reply(true)
+          assert.equal(p.actor,"user")
+          if(op==='monitor')return reply({operator:false,sources:[],events:[]})
+          return reply(null)
+        }
         if (path === "/rest/v1/rpc/iq_job") {
           const { op, p } = JSON.parse(opts.body);
           if (op === "connect") {
@@ -724,6 +731,8 @@ for (const provider of ["brevo", "hubspot"])
         return res;
       }
       assert.equal((await call()).code, 401);
+      assert.equal((await call("monitor",{actor:"spoof"})).data.operator,false)
+      assert.equal((await call("tickets",{actor:"spoof"})).code,403)
       const start = await call("start");
       assert.equal(start.code, 200);
       const q = new URL(start.data.url).searchParams;

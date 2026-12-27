@@ -15,6 +15,11 @@ with sync_playwright() as p:
    assert t.evaluate('document.documentElement.scrollWidth<=innerWidth'),t.evaluate('document.documentElement.scrollWidth')
   t.wait_for_timeout(400)
   verify()
+  assert t.locator('.numbers button').count()==4
+  click('Sync monitor');verify()
+  click('Dashboard')
+  t.get_by_label('Search campaigns').fill('cold brew')
+  t.get_by_label('Search campaigns').press('Enter')
   assert t.locator('tbody tr').count()==12
   for x in t.locator('tbody button').all(): x.click();verify()
   click('Cold brew guide');click('Start a new draft');click('Use template')

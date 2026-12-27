@@ -1,6 +1,8 @@
 import { Spaces, personal, type Space } from "./spaces";
 import { Marketplace } from "./marketplace";
-import { Plug } from "lucide-react";
+import { Dashboard, Toolbar } from "./dashboard";
+import { useMonitor, Tickets, Operations } from "./operations";
+import { Plug, LayoutGrid, Activity, Inbox } from "lucide-react";
 import { Cloud } from "./cloud";
 import { Reports } from "./reports";
 import { inspectExport, mapExport, pack, unpack } from "./logic";
@@ -57,6 +59,9 @@ const pages = [
   "Audience",
   "Growth",
   "Integrations",
+  "Dashboard",
+  "Sync monitor",
+  "Tickets",
 ];
 const icons = [
   ChartNoAxesCombined,
@@ -65,6 +70,9 @@ const icons = [
   Users,
   FlaskConical,
   Plug,
+  LayoutGrid,
+  Activity,
+  Inbox,
 ];
 const campaigns: Row[] = sample.campaigns.map((c, i) => ({
   ...c,
@@ -419,7 +427,7 @@ function App({
   const [reports, report] = state<Row>({}),
     [archive, archived] = state("");
 
-  const [page, go] = state(0),
+  const [page, go] = state(6),
     [rows, load] = state(campaigns),
     [subs, importSubs] = state<Row[]>(people),
     [picked, pick] = state("c07"),
@@ -490,7 +498,7 @@ function App({
   function nav(i: number) {
     confirmSample(false);
     go(i);
-    track(pages[i]);
+    if (i < 6) track(pages[i]);
     window.scrollTo(0, 0);
   }
   const filtered = rows.filter(
@@ -822,6 +830,20 @@ function App({
     setSel("");
     err("");
   }
+  const monitor = useMonitor(db, owner, space.id, page);
+  const props = {
+    rows,
+    nav,
+    m: monitor,
+    open: (x: Row) => {
+      from("");
+      to("");
+      filter("All");
+      show("All");
+      pick(x.id);
+      nav(0);
+    },
+  };
   return (
     <div className="frame">
       <aside>
@@ -830,19 +852,22 @@ function App({
         </h2>
         <small>WORKSPACE</small>
         <nav>
-          {pages.map((p, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={p}
-                className={i === page ? "active" : ""}
-                onClick={() => nav(i)}
-              >
-                <Icon />
-                {p}
-              </button>
-            );
-          })}
+          {[6, 0, 1, 2, 3, 4, 5, 7, ...(monitor.info?.operator ? [8] : [])].map(
+            (i) => {
+              const p = pages[i];
+              const Icon = icons[i];
+              return (
+                <button
+                  key={p}
+                  className={i === page ? "active" : ""}
+                  onClick={() => nav(i)}
+                >
+                  <Icon />
+                  {p}
+                </button>
+              );
+            },
+          )}
         </nav>
         <details id="settings">
           <summary>Workspace settings</summary>
@@ -897,20 +922,24 @@ function App({
           )}
           <p role="status">{notice}</p>
         </details>
+        <div className="profile">
+          <span>IQ</span>
+          <div>
+            {space.title}
+            <p>{owner ? "Signed in" : "Local preview"}</p>
+          </div>
+        </div>
       </aside>
       <main>
-        <header>
-          <span>
-            {space.title}
-            {space.id ? " · " + space.id.slice(0, 8) : ""}　 /　 {pages[page]}
-          </span>
-          <b>
-            {sampleMode ? "Nilgiri Leaf · Sample" : "Imported campaigns"}　 /　
-            INR
-          </b>
-        </header>
+        <Toolbar key={page} {...props} title={pages[page]} />
+        {page !== 6 && page < 6 && (
+          <p className="context">
+            {space.title} ·{" "}
+            {sampleMode ? "Nilgiri Leaf · Sample" : "Imported campaigns"} · INR
+          </p>
+        )}
         {db && owner && (
-          <>
+          <div className="vaults">
             <Spaces
               db={db}
               current={space}
@@ -925,32 +954,57 @@ function App({
               restore={restore}
               locked={thinking || busy}
             />
+          </div>
+        )}
+        {page === 6 && (
+          <Dashboard
+            {...props}
+            subs={subs}
+            sample={sampleMode}
+            demoPeople={subs === people}
+          />
+        )}
+        {page === 7 && (
+          <>
+            <h1>Sync monitor</h1>
+            <p>{space.title} · Integration health and activity</p>
+            <Operations m={monitor} nav={nav} />
           </>
         )}
-        <h1>
-          {
-            [
-              "Campaign intelligence",
-              "Email studio",
-              "Deliverability",
-              "Audience intelligence",
-              "Growth lab",
-              "Integration Marketplace",
-            ][page]
-          }
-        </h1>
-        <p>
-          {
-            [
-              "Find where engagement drops and decide what to test next.",
-              "Turn a campaign brief into an editable email.",
-              "Review sending signals and public DNS records.",
-              "Explore engagement by recency, clicks and purchases.",
-              "Review the evidence, run a test and record the result.",
-              "Choose a source to bring data into this workspace.",
-            ][page]
-          }
-        </p>
+        {page === 8 &&
+          (monitor.info?.operator ? (
+            <Tickets request={monitor.request} />
+          ) : (
+            <p>Operator access required.</p>
+          ))}
+        {page < 6 && (
+          <>
+            <h1>
+              {
+                [
+                  "Campaign intelligence",
+                  "Email studio",
+                  "Deliverability",
+                  "Audience intelligence",
+                  "Growth lab",
+                  "Integration Marketplace",
+                ][page]
+              }
+            </h1>
+            <p>
+              {
+                [
+                  "Find where engagement drops and decide what to test next.",
+                  "Turn a campaign brief into an editable email.",
+                  "Review sending signals and public DNS records.",
+                  "Explore engagement by recency, clicks and purchases.",
+                  "Review the evidence, run a test and record the result.",
+                  "Choose a source to bring data into this workspace.",
+                ][page]
+              }
+            </p>
+          </>
+        )}
         {page === 5 && (
           <Marketplace
             key={JSON.stringify([owner, space.id])}
