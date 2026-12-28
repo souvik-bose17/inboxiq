@@ -87,7 +87,7 @@ export function Toolbar({
         <Bell />
         {m.alerts.length > 0 && <em>{m.alerts.length}</em>}
       </button>
-      <button className="glow" onClick={() => nav(4)}>
+      <button className="glow" onClick={() => nav(13)}>
         <Sparkles /> AI insights
       </button>
     </header>

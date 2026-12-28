@@ -1,3 +1,5 @@
+import { Analyst } from "./Analyst";
+import { Sparkles as AnalystIcon } from "lucide-react";
 import { Usage } from "./Insights";
 import "./polish.css";
 import { Watches } from "./Watches";
@@ -77,6 +79,7 @@ const pages = [
   "Templates",
   "Journeys",
   "Measurement",
+  "AI analyst",
 ];
 const icons = [
   ChartNoAxesCombined,
@@ -92,6 +95,7 @@ const icons = [
   PanelsTopLeft,
   Route,
   ChartColumn,
+  AnalystIcon,
 ];
 const campaigns: Row[] = sample.campaigns.map((c, i) => ({
   ...c,
@@ -670,12 +674,23 @@ function App({
         !j.text.trim()
       )
         throw Error();
+      if (mode !== "draft" && mode !== "growth") {
+        track("Generated");
+        return (
+          names[provider] +
+          " · " +
+          j.model +
+          " · Review before use\n\n" +
+          j.text
+        );
+      }
       if (mode === "draft") {
         write(j.text);
         tag(names[provider] + " · " + j.model + " • review before use");
       } else advise(names[provider] + " · " + j.model + "\n" + j.text);
       track("Generated");
     } catch {
+      if (mode !== "draft" && mode !== "growth") return;
       if (mode === "draft") {
         if (!draft) template("AI unavailable • local template");
         else tag("Request failed • previous draft retained");
@@ -887,6 +902,7 @@ function App({
         <nav>
           {[
             6,
+            13,
             0,
             1,
             9,
@@ -1027,6 +1043,24 @@ function App({
               done("");
               nav(1);
             }}
+          />
+        )}
+        {page === 13 && (
+          <Analyst
+            rows={rows}
+            people={subs}
+            sample={local}
+            provider={provider}
+            picker={providerPicker(local)}
+            run={generate}
+            disabled={
+              !logged ||
+              !aiReady ||
+              consentNeeded ||
+              (provider === "gemini" && !local)
+            }
+            busy={thinking}
+            reset={() => confirmSample(false)}
           />
         )}
         {page === 12 && (

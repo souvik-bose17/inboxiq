@@ -49,3 +49,9 @@ See [OAUTH.md](OAUTH.md) for server setup, public app registration, permissions,
 ## Growth planning release
 
 Start with [the portfolio walkthrough](CASE_STUDY.md) and [release verification](RELEASE-QA.md). Install supabase/product_metrics.sql after setup.sql for the optional private usage dashboard. Connected reports and imported data remain separate. Use Dashboard → Sample campaigns → Plan an experiment, then Measurement for local order attribution. This release does not send campaigns, subscribe contacts or ingest live events.
+
+## AI analyst
+
+Choose AI insights or AI analyst. The evidence panel works locally before sign-in. Its scope is the sample or imported campaign and audience tables, independent of connected reporting snapshots. Revenue uses INR. Campaign A is excluded from the pooled comparison baseline. Weekly analysis uses the latest reported campaign date and the preceding 13 days in two non-overlapping windows. Missing metrics remain unavailable. Audience segments use active profiles, click recency and 90-day orders without transmitting IDs.
+
+The seven modes cover diagnosis, weekly strategy, subject critique, audience opportunities, pair comparison, questions and an executive brief. Only an explicit request submits the previewed data. The question mode includes up to two previous questions, without previous generated answers. Confirm fictional data for the Gemini pilot. Keep identifiers and private text out of questions and subjects. The report is generated on demand. Review model output against local figures before using it. No action dispatch or scheduled messages are included.
