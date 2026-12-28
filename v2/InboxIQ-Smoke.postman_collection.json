@@ -147,6 +147,126 @@
           }
         }
       ]
+    },
+    {
+      "name": "hubspot \u00b7 GET \u00b7 405",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/hubspot"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([405]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "hubspot \u00b7 POST \u00b7 401",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/hubspot",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([401]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "sync \u00b7 POST \u00b7 401",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/sync",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([401]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "sync \u00b7 PUT \u00b7 405",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/sync"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([405]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "support \u00b7 GET \u00b7 405",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/support"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\",()=>pm.expect(pm.response.code).to.be.oneOf([405]));",
+              "pm.test(\"No shared caching\",()=>pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+              "pm.test(\"Minimal error\",()=>pm.expect(Object.keys(pm.response.json())).to.eql([\"error\"]));"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

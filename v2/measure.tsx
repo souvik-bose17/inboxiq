@@ -1,3 +1,5 @@
+import { Revenue } from "./Insights";
+import { pipeline } from "./insights.js";
 import React, { useState } from "react";
 import Papa from "papaparse";
 import { pct, type Row } from "./logic";
@@ -107,9 +109,10 @@ export function Measure() {
     [raw, input] = useState(sample),
     [days, windowDays] = useState(7),
     [first, choose] = useState(false);
-  let totals;
+  let totals, other;
   try {
     totals = credit(raw, days, first);
+    other = credit(raw, days, !first);
   } catch {}
   return (
     <>
@@ -137,6 +140,27 @@ export function Measure() {
           timestamps and unique order IDs. Only earlier clicks receive credit.
           Calculated locally.
         </p>
+        <label>
+          Import event CSV
+          <input
+            className="eventUpload"
+            type="file"
+            accept=".csv,text/csv"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (file.size > 3000000) {
+                alert("Choose a CSV under 3 MB.");
+                return;
+              }
+              try {
+                input(await file.text());
+              } catch {
+                alert("Unable to read CSV.");
+              }
+            }}
+          />
+        </label>
         <textarea
           aria-label="Event CSV"
           rows={6}
@@ -161,8 +185,9 @@ export function Measure() {
           </label>
           <button onClick={() => input(sample)}>Load example</button>
         </div>
-        {totals ? (
+        {totals && other ? (
           <>
+            <Revenue entries={totals} other={other} />
             <strong>
               ₹
               {(
@@ -224,6 +249,7 @@ export function CRM({
 }: {
   m: ReturnType<typeof import("./operations").useMonitor>;
 }) {
+  const [prior, remember] = useState<Record<string, number>>();
   const [consent, agree] = useState(false),
     [data, set] = useState<Row>(),
     [stage, filter] = useState("All"),
@@ -241,6 +267,12 @@ export function CRM({
         consent: true,
       });
       if (!r.ok || !r.audience) throw Error();
+      if (data)
+        remember(
+          Object.fromEntries(
+            pipeline(data.rows).map((x) => [x.stage, x.count]),
+          ),
+        );
       set(r.audience);
       say("Synced " + new Date().toLocaleString());
       filter("All");
@@ -290,8 +322,24 @@ export function CRM({
             {matches.length} matches in {rows.length} loaded of {data.total}{" "}
             contacts
           </p>
+          <h3>Lifecycle mix</h3>
+          <p>
+            Loaded sample only · Changes compare the last two successful
+            previews in this session. They do not prove stage transitions.
+          </p>
+          {pipeline(rows, prior).map((x) => (
+            <div className="stageMix" key={x.stage}>
+              <b>{x.stage}</b>
+              <progress value={x.count} max={rows.length || 1} />
+              <span>
+                {x.count}{" "}
+                {prior && " (" + (x.delta > 0 ? "+" : "") + x.delta + ")"}
+              </span>
+            </div>
+          ))}
           <button
             onClick={() => {
+              remember(undefined);
               set(undefined);
               say("Cleared");
             }}

@@ -1,0 +1,120 @@
+.frame main {
+  background: #f7f8fc;
+  color: #20223a;
+}
+.frame .tile,
+.frame main article:not(.dark) {
+  border-radius: 16px;
+  box-shadow: 0 3px 12px #30245405;
+  border: 1px solid #e8eaf3;
+}
+.frame nav button.active {
+  background: #eeeaff;
+  color: #4939bd;
+  font-weight: 650;
+  box-shadow: inset 3px 0 #6651eb;
+}
+.frame :is(button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #7161de;
+  outline-offset: 3px;
+}
+.goalPanel,
+.miniStats,
+.stageMix {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+}
+.goalPanel {
+  grid-template-columns: minmax(0, 1fr) 115px auto;
+  padding: 20px 24px;
+  background: linear-gradient(115deg, #f1eeff, #eff8ff);
+  border: 1px solid #e0dcfa;
+  border-radius: 16px;
+  margin: 16px 0;
+}
+.goalPanel h2 {
+  margin: 6px 0;
+  font-size: clamp(18px, 2vw, 23px);
+  letter-spacing: -0.5px;
+}
+.goalPanel small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #5343bc;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.goalPanel p,
+.frame .intro p {
+  color: #535872;
+  margin: 0;
+}
+.goalPanel input {
+  width: 100%;
+  background: white;
+}
+.goalPanel button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.miniStats {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  margin: 16px 0;
+}
+.miniStats > div {
+  background: #f5f5fc;
+  border-radius: 12px;
+  padding: 14px;
+  color: #575875;
+  overflow-wrap: anywhere;
+}
+.miniStats strong {
+  display: block;
+  font-size: 21px;
+  color: #252442;
+}
+.stageMix {
+  grid-template-columns: 1fr 2fr auto;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.stageMix progress {
+  accent-color: #6352e8;
+  width: 100%;
+  min-width: 0;
+}
+.usage {
+  margin-top: 18px;
+}
+.usage summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+@media (max-width: 800px) {
+  .goalPanel {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 10px;
+  }
+  .frame nav button {
+    min-height: 40px;
+  }
+  .frame main h1 {
+    font-size: 24px;
+  }
+}
+.frame input.eventUpload[type="file"] {
+  display: block;
+  position: static;
+  inset: auto;
+  opacity: 1;
+  height: auto;
+  width: 100%;
+  max-width: 100%;
+  padding: 10px;
+  background: white;
+}

@@ -173,6 +173,14 @@ export function Build({
     [idx, pick] = useState(-1),
     [note, say] = useState("");
   const result = matches(f, rows);
+  const pool = new Set(result);
+  const overlap = list
+    .filter((x) => x.name !== f.name)
+    .map((x) => ({
+      name: x.name,
+      count: matches(x, rows).filter((r) => pool.has(r)).length,
+    }))
+    .sort((a, b) => b.count - a.count);
   function useDraft(i: number, name: string) {
     const [title, Goal, Subject, Brief, CTA] = templates[i];
     studio(copy(i), {
@@ -304,6 +312,23 @@ export function Build({
           <strong>
             {result.length} eligible of {rows.length}
           </strong>
+          <details>
+            <summary>Review segment overlap</summary>
+            <p>
+              Compare this preview with other saved rules on the same audience.
+              Shared profiles count once per comparison.
+            </p>
+            {overlap.length ? (
+              overlap.map((x) => (
+                <p key={x.name}>
+                  {x.name} · {x.count} shared · {result.length - x.count}{" "}
+                  exclusive to this preview in this pair
+                </p>
+              ))
+            ) : (
+              <p>Save another named workflow to compare segments.</p>
+            )}
+          </details>
           <details>
             <summary>Preview matching IDs</summary>
             {result

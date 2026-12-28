@@ -1,3 +1,4 @@
+import { Goal } from "./Insights";
 import React, { useState } from "react";
 import {
   AreaChart,
@@ -100,7 +101,13 @@ export function Dashboard({
   subs,
   sample,
   demoPeople,
-}: Props & { subs: Row[]; sample: boolean; demoPeople: boolean }) {
+  plan,
+}: Props & {
+  subs: Row[];
+  sample: boolean;
+  demoPeople: boolean;
+  plan: (goal: string) => void;
+}) {
   const sent = rows
     .filter(IQ.ran)
     .sort((a, b) => a.sent_at.localeCompare(b.sent_at));
@@ -176,7 +183,7 @@ export function Dashboard({
     <div className="home">
       <div className="intro">
         <div>
-          <h1>Welcome back{m.signed ? "!" : " to InboxIQ"}</h1>
+          <h1>Campaign overview</h1>
           <p>
             {sample ? "Nilgiri Leaf · Sample campaigns" : "Imported campaigns"}{" "}
             · All dates · INR
@@ -206,6 +213,7 @@ export function Dashboard({
           </button>
         ))}
       </div>
+      <Goal sent={sent} plan={plan} />
       <div className="charts">
         <section className="tile">
           <h3>Campaign performance</h3>

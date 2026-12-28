@@ -1,3 +1,5 @@
+import { Usage } from "./Insights";
+import "./polish.css";
 import { Watches } from "./Watches";
 import { Health } from "./Health";
 import { Desk, eligible as permitted } from "./desk";
@@ -860,6 +862,7 @@ function App({
     setSel("");
     err("");
   }
+  const [target, setTarget] = state("");
   const monitor = useMonitor(db, owner, space.id, page);
   const props = {
     rows,
@@ -1026,7 +1029,12 @@ function App({
             }}
           />
         )}
-        {page === 12 && <Measure />}
+        {page === 12 && (
+          <>
+            <Measure />
+            {db && owner && !space.id && <Usage db={db} enabled={sync} />}
+          </>
+        )}
         {page === 3 && <CRM m={monitor} />}
         {(page === 9 || page === 10) && (
           <Build
@@ -1070,6 +1078,10 @@ function App({
         {page === 6 && live && <Live m={monitor} nav={nav} />}
         {page === 6 && !live && (
           <Dashboard
+            plan={(v) => {
+              setTarget(v);
+              nav(4);
+            }}
             {...props}
             subs={subs}
             sample={sampleMode}
@@ -1648,6 +1660,13 @@ function App({
           <>
             <article className="dark">
               <small>WEEKLY REPORT</small>
+              {target && (
+                <p>
+                  Planning target · {target}% click rate across all dates.
+                  Weekly data below uses the current filters.{" "}
+                  <button onClick={() => setTarget("")}>Clear target</button>
+                </p>
+              )}
               <h3>{evidence}</h3>
               <button onClick={() => download("InboxIQ-report.md", summary)}>
                 Export report <Download />
@@ -1668,6 +1687,7 @@ function App({
               </p>
               <p>
                 {evidence} · Cooling audience {cool}
+                {target && " · Planning target " + target + "% CTR"}
               </p>
               {providerPicker(local)}
               <button
@@ -1680,7 +1700,17 @@ function App({
                   (provider === "gemini" && !local)
                 }
                 onClick={() =>
-                  generate("growth", evidence + " Cooling audience " + cool)
+                  generate(
+                    "growth",
+                    evidence +
+                      " Cooling audience " +
+                      cool +
+                      (target
+                        ? " Planning target " +
+                          target +
+                          "% CTR, a goal only. Evaluate progress without forecasting."
+                        : ""),
+                  )
                 }
               >
                 {!aiReady

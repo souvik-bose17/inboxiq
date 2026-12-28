@@ -45,3 +45,7 @@ Use Vercel Secret environment variables for keys, never VITE_ variables. Restric
 See [OAUTH.md](OAUTH.md) for server setup, public app registration, permissions, retention, launch checks and rollback.
 
 [PM portfolio case study](CASE_STUDY.md) · [Operations](OPERATIONS.md)
+
+## Growth planning release
+
+Start with [the portfolio walkthrough](CASE_STUDY.md) and [release verification](RELEASE-QA.md). Install supabase/product_metrics.sql after setup.sql for the optional private usage dashboard. Connected reports and imported data remain separate. Use Dashboard → Sample campaigns → Plan an experiment, then Measurement for local order attribution. This release does not send campaigns, subscribe contacts or ingest live events.

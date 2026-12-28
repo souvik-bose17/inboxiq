@@ -46,6 +46,17 @@ export function Live({
     total(k) == null || !total("delivered")
       ? "—"
       : pct(total(k)!, total("delivered")!);
+  const ranked = rows
+    .filter(
+      (x) =>
+        x.delivered > 0 &&
+        Number.isFinite(x.uniqueClicks) &&
+        x.uniqueClicks <= x.delivered,
+    )
+    .sort(
+      (x, y) => y.uniqueClicks / y.delivered - x.uniqueClicks / x.delivered,
+    );
+  const leader = ranked[0];
   const cards = [
     ["Brevo · Sent", total("sent"), Mail],
     ["HubSpot · Contacts", c?.all, Users],
@@ -92,11 +103,42 @@ export function Live({
               </button>
             ))}
           </div>
+          <section
+            className="goalPanel"
+            style={{ gridTemplateColumns: "minmax(0,1fr)" }}
+          >
+            <div>
+              <small>BREVO · NEXT REVIEW</small>
+              <h2>
+                {leader
+                  ? "Inspect the strongest click rate"
+                  : b
+                    ? "Waiting for delivery and click data"
+                    : "Connect a campaign report"}
+              </h2>
+              <p>
+                {leader ? (
+                  <>
+                    <b>{leader.name}</b> ·{" "}
+                    {pct(leader.uniqueClicks, leader.delivered)} (
+                    {fmt(leader.uniqueClicks)} unique clicks /{" "}
+                    {fmt(leader.delivered)} delivered). Compare audience size
+                    and offer before testing its call to action. Ranking uses{" "}
+                    {ranked.length} reported campaigns.
+                  </>
+                ) : (
+                  "Use Integrations for a read-only connection or switch to the campaign view to explore a sample."
+                )}
+              </p>
+            </div>
+          </section>
           <div className="split">
-            {([
-              ["Brevo", b],
-              ["HubSpot", h],
-            ] as const).map(([name, s]) => (
+            {(
+              [
+                ["Brevo", b],
+                ["HubSpot", h],
+              ] as const
+            ).map(([name, s]) => (
               <div className="tile" key={name}>
                 <h3>{name}</h3>
                 {!s ? (

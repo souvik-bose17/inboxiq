@@ -35,4 +35,18 @@ On December 27, 2026 both connected accounts refreshed in the signed-in producti
 
 ## Release gates
 
-Keep delivery disabled. Before enabling background reviews, install and verify the migration described in [the runbook](OPERATIONS.md). Before any sending pilot, require provider-specific unsubscribe handling, a final permission check at dispatch, idempotency, rate controls and an emergency stop. Validate against a test provider account first.
+Keep delivery disabled. For a new workspace deployment, install and verify the migration described in [the runbook](OPERATIONS.md). Before any sending pilot, require provider-specific unsubscribe handling, a final permission check at dispatch, idempotency, rate controls and an emergency stop. Validate against a test provider account first.
+
+## December 28 release | Turn a click gap into a test
+
+**Scope.** InboxIQ is an email marketing intelligence and planning pilot. A marketer can compare campaign results, choose a target, draft a controlled experiment and review a segment. No message is sent. The primary decision is which single change to test next.
+
+**Problem hypothesis.** Teams can mistake a high click rate on a small campaign for a repeatable growth strategy. The connected view now pairs the highest reported Brevo click rate with its denominator. The sample and import views let the marketer choose an explicit CTR target. For 10,000 deliveries and 230 clicks, a 3% target requires 70 more clicks at fixed volume. This is a scenario, not a forecast. A weekly summary is a separate window. The AI planner shows the aggregate evidence and goal before an optional model request. A reviewer should reject causal claims and invented gains.
+
+**Decision workflow.** From Dashboard choose Sample campaigns, set a target, and open Plan an experiment. In Automations compare the preview with another saved segment before reviewing the draft. On Audience an authorized owner can compare HubSpot lifecycle counts between two on-demand previews. The preview is limited to 200 records and clears on leaving. Changes in sample mix cannot establish individual movement. The CRM view never implies marketing consent.
+
+**Measurement.** Load the fictional CSV in Measurement. Compare first and last click within seven days. Total sales stay at ₹1,400 while ₹900 changes campaign credit. The second ₹500 order remains unmatched. Average order value is ₹700. Import only pseudonymous click and order records. Analysis recalculates locally when data or model settings change. No background website collection is needed. For causal measurement, predefine unique clickers per delivered email, randomize independent eligible groups and check unsubscribe and complaint rates before recommending rollout.
+
+**Product learning.** The personal SQL dashboard shows eight rolling seven-day windows ending today UTC, plus feature usage for 28 days. Counts reflect opt-in activity only. Generations and copy actions are separate totals. Neither establishes activation or incremental revenue. The cohort and day-seven SQL in supabase/analysis.sql is for authorized aggregate analysis. The personal dashboard cannot infer product-wide retention. Test whether five marketers can identify the source, explain attribution and propose one experiment without guidance. Record completion, time and misinterpretations. These are planned tests, with no adoption or revenue claims.
+
+**Release evidence.** See [QA procedure](RELEASE-QA.md). The review queue has been deployed. The first monitored DNS result recorded an unavailable lookup. Keep domain work separate from validating the growth workflow. A live staging-model collection run, user validation and an independent customer onboarding test remain separate evidence requirements.
