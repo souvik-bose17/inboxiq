@@ -997,7 +997,7 @@ function App({
         </div>
       </aside>
       <main>
-        <Toolbar key={page} {...props} title={pages[page]} />
+        <Toolbar key={`toolbar-${page}`} {...props} title={pages[page]} />
         {page !== 6 && page < 6 && (
           <p className="context">
             {space.title} ·{" "}
@@ -1029,7 +1029,7 @@ function App({
         )}
         {(page === 3 || page === 11) && (
           <Desk
-            key={page}
+            key={`desk-${page}`}
             m={monitor}
             model={series}
             consent={page === 3}
@@ -1052,7 +1052,7 @@ function App({
         )}
         {page === 14 && (
           <Command
-            key={revision}
+            key={`command-${revision}`}
             sent={sent}
             plan={plan}
             update={local ? record : remember}
@@ -1097,7 +1097,7 @@ function App({
         {page === 3 && <CRM m={monitor} />}
         {(page === 9 || page === 10) && (
           <Build
-            key={page}
+            key={`build-${page}`}
             model={workflows}
             rows={subs === people ? subs : permitted(subs, monitor)}
             sample={subs === people}

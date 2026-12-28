@@ -16,6 +16,13 @@ with sync_playwright() as p:
   t.wait_for_timeout(400)
   verify()
   assert t.locator('.numbers button').count()==4
+  for module in ['Audience','Templates','Journeys','Automations','Audience','Templates','Journeys','Growth','Growth center','AI analyst','Dashboard']:
+   click(module)
+   assert t.locator('main > header.bar').count()==1,module
+   assert t.locator('main > header.bar > b').inner_text()==module,module
+   assert t.get_by_role('button',name='AI insights',exact=True).count()==1,module
+   assert t.get_by_role('searchbox',name='Search campaigns').count()==1,module
+
   click('Sync monitor');verify()
   click('Dashboard')
   t.get_by_label('Search campaigns').fill('cold brew')
