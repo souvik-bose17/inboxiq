@@ -1,3 +1,5 @@
+import { Command } from "./Command";
+import { Target as GoalIcon } from "lucide-react";
 import { Analyst } from "./Analyst";
 import { Sparkles as AnalystIcon } from "lucide-react";
 import { Usage } from "./Insights";
@@ -80,6 +82,7 @@ const pages = [
   "Journeys",
   "Measurement",
   "AI analyst",
+  "Growth center",
 ];
 const icons = [
   ChartNoAxesCombined,
@@ -96,6 +99,7 @@ const icons = [
   Route,
   ChartColumn,
   AnalystIcon,
+  GoalIcon,
 ];
 const campaigns: Row[] = sample.campaigns.map((c, i) => ({
   ...c,
@@ -902,6 +906,7 @@ function App({
         <nav>
           {[
             6,
+            14,
             13,
             0,
             1,
@@ -1043,6 +1048,26 @@ function App({
               done("");
               nav(1);
             }}
+          />
+        )}
+        {page === 14 && (
+          <Command
+            key={revision}
+            sent={sent}
+            plan={plan}
+            update={local ? record : remember}
+            source={sampleMode ? "Sample campaigns" : "Imported campaigns"}
+            nav={nav}
+            run={generate}
+            disabled={
+              !logged ||
+              !aiReady ||
+              consentNeeded ||
+              (provider === "gemini" && !local)
+            }
+            busy={thinking}
+            picker={providerPicker(local)}
+            reset={() => confirmSample(false)}
           />
         )}
         {page === 13 && (
