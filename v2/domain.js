@@ -4,7 +4,8 @@ const DOMAIN = (() => {
     "https://cloudflare-dns.com/dns-query",
     "https://dns.google/resolve",
   ];
-  async function dns(name, type) {
+  async function resolveDns(name, type, signal) {
+    signal?.throwIfAborted();
     let last;
     for (const h of HOSTS) {
       try {
@@ -12,7 +13,11 @@ const DOMAIN = (() => {
           t = setTimeout(() => c.abort(), 7000);
         const r = await fetch(
           `${h}?name=${encodeURIComponent(name)}&type=${type}`,
-          { headers: { accept: "application/dns-json" }, signal: c.signal },
+          {
+            headers: { accept: "application/dns-json" },
+            redirect: "error",
+            signal: signal ? AbortSignal.any([signal, c.signal]) : c.signal,
+          },
         );
         clearTimeout(t);
         if (!r.ok) throw Error("dns");
@@ -76,7 +81,7 @@ const DOMAIN = (() => {
     "scph0",
   ];
   /* SPF allows ten lookups in total, including those inside each include. */
-  async function lookups(rec, seen = new Set()) {
+  async function lookups(rec, dns, seen = new Set()) {
     let n = 0;
     for (const t of rec.split(/\s+/).slice(1)) {
       const m =
@@ -96,7 +101,7 @@ const DOMAIN = (() => {
           /^v=spf1(\s|$)/i.test(x),
         );
         if (!r) throw Error("Missing SPF dependency");
-        n += await lookups(r, seen);
+        n += await lookups(r, dns, seen);
       }
     }
     return n;
@@ -207,7 +212,12 @@ const DOMAIN = (() => {
       r,
     };
   }
-  async function check(name, extra) {
+  async function check(
+    name,
+    extra,
+    signal = /** @type {AbortSignal|undefined} */ (undefined),
+  ) {
+    const dns = (q, type) => resolveDns(q, type, signal);
     const sels = extra ? [extra] : SEL;
     const [mx, txt, dm, ...dk] = await Promise.all([
       dns(name, "MX"),
@@ -225,7 +235,7 @@ const DOMAIN = (() => {
     let n = null;
     if (rec.length === 1)
       try {
-        n = await lookups(rec[0]);
+        n = await lookups(rec[0], dns);
       } catch {
         n = -1;
       }
@@ -288,6 +298,11 @@ const DOMAIN = (() => {
             };
     const real = mx.list.filter((x) => !/^0\s+\.$/.test(x));
     return {
+      records: {
+        SPF: [...rec].sort(),
+        DMARC: [from, ...d.filter((x) => /^v=DMARC1/i.test(x)).sort()],
+        DKIM: err ? null : dk.map((x) => [x.s, (x.keys || []).slice().sort()]),
+      },
       items: [
         { k: "SPF", ...spf(txt.list, n) },
         { k: "DKIM", ...dkim },

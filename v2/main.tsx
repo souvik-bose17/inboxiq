@@ -1,3 +1,4 @@
+import { Watches } from "./Watches";
 import { Health } from "./Health";
 import { Desk, eligible as permitted } from "./desk";
 import { Measure, CRM } from "./measure";
@@ -1473,6 +1474,11 @@ function App({
               </p>
               <p role="alert">{error}</p>
             </article>
+            <Watches
+              m={monitor}
+              domain={domain}
+              selector={selector.trim().toLowerCase()}
+            />
             {history[0] && !error && !busy && (
               <Health
                 report={history[0]}

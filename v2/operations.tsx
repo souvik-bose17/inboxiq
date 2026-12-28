@@ -71,6 +71,16 @@ export function useMonitor(
         !["Healthy", "Syncing", "Waiting for first report"].includes(health(s)),
     )
     .map((s) => names[s.provider] + " • " + health(s));
+  for (const w of info?.watches || []) {
+    const latest = w.samples[0];
+    if (!w.active || !latest) continue;
+    const label = w.host + " · " + (w.selector || "auto");
+    if (latest.changes.length)
+      alerts.push(label + " · Changed " + latest.changes.join(", "));
+    if (latest.score == null) alerts.push(label + " · " + latest.state);
+    if (age(latest.at) > 36 * 3600000)
+      alerts.push(label + " · DNS check overdue");
+  }
   const beat = info?.heartbeat;
   if (info?.error) alerts.push("Unable to load sync status");
   else if (info && !info.ready) alerts.push("Daily sync is unavailable");
@@ -138,6 +148,7 @@ export function Operations({
         <button className="primary" onClick={() => nav(5)}>
           Manage connections
         </button>
+        <button onClick={() => nav(2)}>Domain monitoring</button>
       </div>
       <div className="tile">
         <h3>

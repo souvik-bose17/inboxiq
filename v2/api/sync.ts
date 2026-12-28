@@ -1,3 +1,5 @@
+import { inspectDNS } from "../dns-worker.js";
+import DNS from "../domain.js";
 import {
   createHmac,
   createCipheriv,
@@ -280,6 +282,18 @@ async function rpc(op: string, p: Data, endpoint = "iq_job") {
   if (!r.ok) throw Error("storage");
   return r.json();
 }
+async function sampleDNS(job: Data) {
+  const result = await inspectDNS(job);
+  return rpc("finish", { id: job.id, lease: job.lease, ...result }, "iq_dns");
+}
+async function dailyDNS() {
+  const jobs: Data[] = await rpc("due", {}, "iq_dns");
+  const outcomes = await Promise.allSettled(jobs.map(sampleDNS));
+  return {
+    attempted: jobs.length,
+    stored: outcomes.filter((r) => r.status === "fulfilled" && r.value).length,
+  };
+}
 export async function syncOne(
   x: Data,
   access?: string,
@@ -346,6 +360,7 @@ export default async function handler(req: any, res: any) {
         return fail(401);
       if (!ready()) return json({ inactive: true });
       await rpc("started", {}, "iq_ops").catch(() => {});
+      const dnsRun = dailyDNS().catch(() => ({ unavailable: true }));
       let processed = 0,
         failed = 0;
       const deadline = Date.now() + 65000;
@@ -357,7 +372,10 @@ export default async function handler(req: any, res: any) {
       }
       if (process.env.IQ_REVIEWS === "enabled")
         await rpc("tick", {}, "iq_review");
+      const dns = await dnsRun;
       await rpc("finished", {}, "iq_ops");
+      if ("unavailable" in dns || dns.stored !== dns.attempted)
+        console.warn("DNS batch incomplete");
       return json({ processed, failed });
     }
     if (req.method !== "POST") return fail(405);
@@ -395,7 +413,34 @@ export default async function handler(req: any, res: any) {
         process.env.IQ_REVIEWS !== "enabled"
           ? false
           : await rpc("desk", ctx, "iq_review").catch(() => null);
-      return json({ ...data, desk, ready: ready(), owner });
+      const watches = await rpc("list", ctx, "iq_dns").catch(() => null);
+      return json({ ...data, desk, watches, ready: ready(), owner });
+    }
+    if (["dns:add", "dns:check", "dns:pause", "dns:resume"].includes(action)) {
+      if (!owner) return fail(403);
+      const { host, selector, id } = req.body;
+      if (
+        action === "dns:add"
+          ? typeof host !== "string" ||
+            !host ||
+            DNS.clean(host) !== host ||
+            typeof selector !== "string" ||
+            !/^([\w-]{1,63})?$/.test(selector)
+          : typeof id !== "string" || !idPattern.test(id)
+      )
+        return fail(400);
+      const job = await rpc(
+        action.slice(4),
+        {
+          actor: user.id,
+          team,
+          ...(action === "dns:add" ? { host, selector } : { id }),
+        },
+        "iq_dns",
+      );
+      if (typeof job === "string") return json({ status: job });
+      if (job?.lease) await sampleDNS(job);
+      return json({ status: "saved" });
     }
     if (["decision", "publish", "reviewed"].includes(action)) {
       if (process.env.IQ_REVIEWS !== "enabled") return fail(503);
