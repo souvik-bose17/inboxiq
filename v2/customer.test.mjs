@@ -42,13 +42,71 @@ test("CRM-only reports cannot imply campaign outcomes", () => {
   assert.equal(r.ctr, null);
   assert.equal(r.crm.customer, 4);
 });
-import {briefMetrics,dueSources} from './customer.js'
-test('only aggregate numeric fields reach local AI',()=>{
-const x=briefMetrics([{provider:'brevo',report:{campaigns:[{name:'private',delivered:100,uniqueClicks:5}]}},{provider:'hubspot',report:{all:30,lead:0,customer:'private',email:'private'}}])
-assert.deepEqual(x,{campaigns:1,delivered:100,campaignsWithClicksMeasured:1,clickPercent:5,contacts:30,leads:0})
-})
-test('refresh only due healthy sources',()=>{
-const r={provider:'hubspot',updated:new Date(0).toISOString()}
-assert.deepEqual(dueSources([r],299999),[])
-assert.deepEqual(dueSources([r,{...r,running:true},{...r,issue:true},{provider:'other'}],300000),[r])
-})
+import { briefMetrics, dueSources } from "./customer.js";
+test("only aggregate numeric fields reach local AI", () => {
+  const x = briefMetrics([
+    {
+      provider: "brevo",
+      report: {
+        campaigns: [{ name: "private", delivered: 100, uniqueClicks: 5 }],
+      },
+    },
+    {
+      provider: "hubspot",
+      report: { all: 30, lead: 0, customer: "private", email: "private" },
+    },
+  ]);
+  assert.deepEqual(x, {
+    campaigns: 1,
+    delivered: 100,
+    campaignsWithClicksMeasured: 1,
+    clickPercent: 5,
+    contacts: 30,
+    leads: 0,
+  });
+});
+test("refresh only due healthy sources", () => {
+  const r = { provider: "hubspot", updated: new Date(0).toISOString() };
+  assert.deepEqual(dueSources([r], 299999), []);
+  assert.deepEqual(
+    dueSources(
+      [
+        r,
+        { ...r, running: true },
+        { ...r, issue: true },
+        { provider: "other" },
+      ],
+      300000,
+    ),
+    [r],
+  );
+});
+import { signals, toolView } from "./customer.js";
+test("14 distinct customer destinations exclude operator tools", () => {
+  const ids = Array.from({ length: 15 }, (_, i) => i).filter((i) => i !== 8);
+  assert.equal(new Set(ids.map(toolView)).size, 14);
+  assert.equal(toolView(8), 0);
+  assert.equal(toolView(-2), 0);
+});
+test("missing delivery fields and zero complaints remain distinct", () => {
+  const r = signals([
+    {
+      provider: "brevo",
+      report: { campaigns: [{ sent: 100, delivered: 90, complaints: 0 }] },
+    },
+  ]);
+  assert.deepEqual(
+    r.health.map((x) => x[1]),
+    ["90%", "—", "—", "0"],
+  );
+  assert.deepEqual(r.audience, []);
+});
+test("CRM-only reports never substitute campaign metrics", () => {
+  const r = signals([
+    { provider: "hubspot", report: { all: 40, lead: 2, customer: 4 } },
+  ]);
+  assert.equal(r.audience[3][1], "10%");
+  assert.equal(r.engagement.length, 0);
+  assert.match(r.plan, /2 leads/);
+  assert.equal(signals([]).health.length, 0);
+});

@@ -317,3 +317,139 @@
   vertical-align: middle;
   accent-color: #513bea;
 }
+.client .clShell {
+  max-width: 1700px;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  padding: 0;
+}
+.iqRail {
+  background: white;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: auto;
+  border-right: 1px solid #e6e7ef;
+  padding: 22px 14px;
+  z-index: 10;
+}
+.iqLogo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+.client .iqLogo button {
+  display: none;
+}
+.client .iqList small {
+  display: block;
+  margin: 20px 12px 6px;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #686e85;
+}
+.client .iqList button,
+.client .iqList a {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 9px 12px;
+  width: 100%;
+  background: transparent;
+  color: #444961;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 550;
+}
+.client .iqList button:hover,
+.client .iqList button[aria-current] {
+  background: #eeebff;
+  color: #5033ce;
+}
+.iqList > button,
+.iqList > a {
+  margin-top: 16px;
+}
+.clBody {
+  min-width: 0;
+  padding: 0 clamp(16px, 3vw, 48px) 30px;
+}
+.iqProgress,
+.iqNumbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.iqProgress span {
+  border-top: 4px solid #e6e6ef;
+  padding: 8px 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: #666d86;
+}
+.iqProgress .done {
+  border-color: #6751e6;
+  color: #4533af;
+}
+.iqNumbers > div {
+  border-radius: 12px;
+  padding: 16px;
+  background: #f6f7fc;
+  color: #575d77;
+}
+.iqNumbers strong {
+  display: block;
+  font-size: 24px;
+  color: #222540;
+}
+.iqPlan > summary {
+  padding: 16px;
+  background: #edeaff;
+  color: #4638ae;
+  font-weight: 650;
+  border-radius: 12px;
+  cursor: pointer;
+  margin: 18px 0;
+}
+.client .frame.iqEmbedded {
+  display: block;
+  min-width: 0;
+  overflow: auto;
+}
+.client .iqEmbedded > aside {
+  display: none;
+}
+.client .iqEmbedded > main {
+  padding: 4px;
+  min-width: 0;
+  margin: 0;
+  width: 100%;
+}
+@media (max-width: 900px) {
+  .client .clShell {
+    display: block;
+  }
+  .iqRail {
+    height: auto;
+    max-height: 85dvh;
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+  }
+  .client .iqLogo button {
+    display: flex;
+  }
+  .iqRail:not(.expanded) .iqList {
+    display: none;
+  }
+  .iqProgress,
+  .iqNumbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .clHeading {
+    flex-wrap: wrap;
+  }
+}

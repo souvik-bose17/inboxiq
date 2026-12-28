@@ -1,3 +1,7 @@
+import { tools, goals } from "./Journey";
+import { toolView } from "./customer.js";
+import { Signals } from "./Signals";
+import { Menu, X, type LucideIcon } from "lucide-react";
 import { Journey, Fresh } from "./Journey";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -47,6 +51,11 @@ const demo = [
         "Back in stock",
       ].map((name, i) => ({
         name,
+        sent: [8200, 2450, 5800, 9900, 4300][i],
+        hardBounces: [10, 5, 0, 8, 9][i],
+        softBounces: [4, 3, 2, 1, 2][i],
+        complaints: [0, 0, 1, 0, 0][i],
+        unsubscriptions: [4, 3, 2, 5, 3][i],
         delivered: [8100, 2400, 5700, 9800, 4200][i],
         uniqueClicks: [324, 216, 342, 196, 315][i],
         uniqueViews: [3100, 1150, 2100, 2900, 1620][i],
@@ -140,19 +149,74 @@ function Welcome({ db }: { db: SupabaseClient }) {
   );
 }
 export function Client({
+  icons,
+  renderTool,
   db,
   owner,
   preview,
 }: {
   db: SupabaseClient;
   owner: string;
+  icons: LucideIcon[];
+  renderTool: (page: number, navigate: (i: number) => void) => React.ReactNode;
   preview: boolean;
 }) {
-  const [view, go] = useState(0),
+  const [goal, setGoal] = useState(""),
+    [saving, save] = useState(""),
+    [name, setName] = useState(""),
+    [menu, toggle] = useState(false);
+  const current = () => {
+    const t = new URLSearchParams(location.search).get("tool");
+    return t === null ? 0 : toolView(Number(t));
+  };
+  const [opened, activate] = useState(false);
+  const [view, go] = useState(current),
     [items, load] = useState<Row[] | null>(preview ? demo : null),
     [error, say] = useState(""),
     [tick, poll] = useState(0),
     [search, find] = useState("");
+
+  useEffect(() => {
+    const change = () => {
+      go(current());
+      toggle(false);
+    };
+    window.addEventListener("popstate", change);
+    return () => window.removeEventListener("popstate", change);
+  }, []);
+  useEffect(() => {
+    if (!owner || preview) return;
+    let active = true;
+    db.auth.getUser().then(({ data }) => {
+      if (!active || data.user?.id !== owner) return;
+      const meta = data.user.user_metadata;
+      const first =
+        meta.first_name || meta.full_name || data.user.email?.split("@")[0];
+      if (typeof first === "string")
+        setName(first.split(/[ ._-]/)[0].slice(0, 25));
+      setGoal((old) => old || goals.find((g) => g === meta.iq_goal) || "");
+    });
+    return () => {
+      active = false;
+    };
+  }, [owner, preview, db]);
+  async function choose(g: string) {
+    if (preview) {
+      setGoal(g);
+      return;
+    }
+    save("Saving…");
+    try {
+      const { data } = await db.auth.getSession();
+      if (data.session?.user.id !== owner) throw Error();
+      const r = await db.auth.updateUser({ data: { iq_goal: g } });
+      if (r.error) throw r.error;
+      setGoal(g);
+      save("Goal saved to your account");
+    } catch {
+      save("Goal could not be saved. Please retry.");
+    }
+  }
   useEffect(() => {
     if (!owner || preview) return;
     if (location.pathname === "/")
@@ -207,12 +271,20 @@ export function Client({
   const { campaigns, rank, delivered, ctr, crm, gap } = customerReport(
     items || [],
   );
-  const tabs = ["Overview", "Campaigns", "Connections"];
+  const tabs = ["Overview", "Campaigns", "Connections", ...tools];
+  const page = view === 0 ? 6 : view === 1 ? 0 : view === 2 ? 5 : view - 3;
+
   const enter = (i: number) => {
     if (view === 2 && !preview) {
       load(null);
       say("");
     }
+    toggle(false);
+    const url = new URL(location.href);
+    if (i === 0) url.searchParams.delete("tool");
+    else
+      url.searchParams.set("tool", String(i === 1 ? 0 : i === 2 ? 5 : i - 3));
+    if (i !== view) history.pushState(null, "", url);
     go(i);
     window.scrollTo(0, 0);
   };
@@ -225,32 +297,58 @@ export function Client({
   return (
     <div className="client">
       <div className="clShell">
-        <div className="clTop">
-          {brand}
-          <div className="clNav">
-            {[LayoutGrid, BarChart3, Plug].map((Icon, i) => (
-              <button
-                aria-current={view === i ? "page" : undefined}
-                key={i}
-                onClick={() => enter(i)}
-              >
-                <Icon size={17} />
-                {tabs[i]}
-              </button>
-            ))}
-          </div>
-          {preview ? (
-            <a href="/client">Exit preview</a>
-          ) : (
+        <div className={"iqRail " + (menu ? "expanded" : "")}>
+          <div className="iqLogo">
+            {brand}
             <button
-              onClick={async () => {
-                const { error } = await db.auth.signOut({ scope: "local" });
-                if (error) say("Sign out failed. Retry.");
-              }}
+              aria-expanded={menu}
+              aria-controls="moduleLinks"
+              onClick={() => toggle(!menu)}
             >
-              <LogOut size={16} /> Sign out
+              {menu ? <X size={18} /> : <Menu size={18} />} Menu
             </button>
-          )}
+          </div>
+          <div className="iqList" id="moduleLinks">
+            {[
+              ["Workspace", 6, 14, 13, 0, 3, 2, 12],
+              ["Planning", 1, 10, 4, 9, 11],
+              ["Data", 5, 7],
+            ].map(([label, ...ids]) => (
+              <div key={label}>
+                <small>{label}</small>
+                {ids.map((n) => {
+                  const i = Number(n),
+                    Icon = icons[i];
+                  return (
+                    <button
+                      key={i}
+                      aria-current={page === i ? "page" : undefined}
+                      onClick={() => enter(toolView(i))}
+                    >
+                      <Icon size={17} />
+                      {i === 6
+                        ? "Dashboard"
+                        : i === 5
+                          ? "Connections"
+                          : tools[i]}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+            {preview ? (
+              <a href="/client">Exit preview</a>
+            ) : (
+              <button
+                onClick={async () => {
+                  const { error } = await db.auth.signOut({ scope: "local" });
+                  if (error) say("Sign out failed. Retry.");
+                }}
+              >
+                <LogOut size={16} /> Sign out
+              </button>
+            )}
+          </div>
         </div>
         <div className="clBody">
           <div className="clHeading">
@@ -284,7 +382,10 @@ export function Client({
           {view === 0 && (
             <Journey
               rows={items}
-              owner={owner}
+              goal={goal}
+              choose={choose}
+              saving={saving}
+              name={name}
               preview={preview}
               connect={() => enter(2)}
             />
@@ -317,9 +418,9 @@ export function Client({
             )
           ) : !items ? (
             !error && <p role="status">Loading your reports…</p>
-          ) : !items.length ? (
+          ) : !items.length && view < 3 ? (
             <div className="clCard clStart">
-              <small>STEP 1 OF 2 · ACCOUNT READY</small>
+              <small>AVAILABLE SOURCES</small>
               <h2>Bring in your first report</h2>
               <p>
                 Choose a provider, review the permissions and connect. Your
@@ -366,7 +467,15 @@ export function Client({
                   )}
                 </div>
               )}
-              {view === 0 ? (
+              {view >= 3 ? (
+                <Signals
+                  id={page}
+                  rows={items}
+                  goal={goal}
+                  preview={preview}
+                  connect={() => enter(2)}
+                />
+              ) : view === 0 ? (
                 <>
                   <div className="clStats">
                     {cards.map(([title, v, Icon, provider]) => (
@@ -482,6 +591,30 @@ export function Client({
                 </div>
               )}
             </>
+          )}
+          {!preview && (
+            <details
+              hidden={page === 5}
+              className="iqPlan"
+              key="planner"
+              onToggle={(e) => {
+                if (e.currentTarget.open) activate(true);
+              }}
+            >
+              <summary>
+                {page === 7
+                  ? "Show sync activity"
+                  : "Open " + tools[page] + " · Planning workspace"}
+              </summary>
+              {opened &&
+                renderTool(page === 5 ? 6 : page, (i) => enter(toolView(i)))}
+            </details>
+          )}
+          {preview && (
+            <p>
+              Fictional preview ·{" "}
+              <a href="/client">Sign in for planning tools</a>
+            </p>
           )}
           {legal}
         </div>

@@ -424,9 +424,6 @@ function Account() {
   if (db && owner === null && !preview)
     return <p role="status">Opening InboxIQ…</p>;
   if (isClient) {
-    const tool = new URLSearchParams(location.search).get("tool");
-    if (owner && !preview && tool !== null && /^(?:[0-7]|9|1[0-4])$/.test(tool))
-      return <Session key={owner} owner={owner} />;
     if (!db) return <p>Sign-in unavailable. Please try again later.</p>;
     return (
       <Client
@@ -434,6 +431,16 @@ function Account() {
         db={db}
         owner={owner || ""}
         preview={preview}
+        icons={icons}
+        renderTool={(page, navigate) => (
+          <App
+            owner={owner || ""}
+            space={personal}
+            changeSpace={() => {}}
+            embedded={page}
+            navigate={navigate}
+          />
+        )}
       />
     );
   }
@@ -446,6 +453,8 @@ function Session({ owner }: { owner: string }) {
   );
 }
 function App({
+  embedded,
+  navigate,
   owner,
   space,
   changeSpace,
@@ -453,6 +462,8 @@ function App({
   owner: string;
   space: Space;
   changeSpace: (s: Space) => void;
+  embedded?: number;
+  navigate?: (i: number) => void;
 }) {
   const [sourcePage, openSource] = state("");
   const partition = owner + "." + space.id;
@@ -486,9 +497,8 @@ function App({
   const [reports, report] = state<Row>({}),
     [archive, archived] = state("");
 
-  const [page, go] = state(
-      isClient ? Number(new URLSearchParams(location.search).get("tool")) : 6,
-    ),
+  const [localPage, go] = state(6),
+    page = embedded ?? localPage,
     [rows, load] = state(campaigns),
     [subs, importSubs] = state<Row[]>(people),
     [picked, pick] = state("c07"),
@@ -506,6 +516,9 @@ function App({
   const [available, setAvailable] = state<string[]>([]),
     [provider, selectProvider] = state(""),
     [sampleOnly, confirmSample] = state(false);
+  useEffect(() => {
+    confirmSample(false);
+  }, [page]);
   const aiReady = available.includes(provider);
   const consentNeeded = provider === "gemini" && !sampleOnly;
   useEffect(() => {
@@ -558,7 +571,8 @@ function App({
   }
   function nav(i: number) {
     confirmSample(false);
-    go(i);
+    if (navigate) navigate(i);
+    else go(i);
     if (i < 6) track(pages[i]);
     window.scrollTo(0, 0);
   }
@@ -932,7 +946,7 @@ function App({
     },
   };
   return (
-    <div className="frame">
+    <div className={embedded != null ? "frame iqEmbedded" : "frame"}>
       <aside>
         <h2>
           <Mail /> InboxIQ
@@ -1037,9 +1051,9 @@ function App({
       <main>
         {isClient && (
           <p>
-            <a href="/client">← Client overview</a> · Planning dataset ·{" "}
-            {sampleMode ? "Fictional sample" : "Imported campaigns"} · Connected
-            reports are labeled separately.
+            Planning data ·{" "}
+            {sampleMode ? "Fictional sample" : "Imported campaigns"} · Separate
+            from the connected report above
           </p>
         )}
         <Toolbar key={`toolbar-${page}`} {...props} title={pages[page]} />

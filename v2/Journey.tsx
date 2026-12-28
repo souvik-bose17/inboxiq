@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import type { Row } from "./logic";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { briefMetrics, dueSources } from "./customer.js";
-const tools = [
+export const tools = [
   "Campaign analysis",
   "Email studio",
   "Deliverability",
@@ -19,26 +19,28 @@ const tools = [
   "AI analyst",
   "Growth center",
 ];
-const goals = ["Improve clicks", "Grow my audience", "Improve retention"];
+export const goals = [
+  "Improve clicks",
+  "Grow my audience",
+  "Improve retention",
+];
 export function Journey({
   rows,
-  owner,
+  goal,
+  choose,
+  saving,
   connect,
   preview,
+  name,
 }: {
   rows: Row[] | null;
-  owner: string;
+  goal: string;
+  choose: (g: string) => void;
+  saving: string;
   connect: () => void;
   preview: boolean;
+  name: string;
 }) {
-  const key = "iq.goal." + (preview ? "demo" : owner);
-  const [goal, set] = useState(() => {
-    try {
-      return goals.find((g) => g === localStorage.getItem(key)) || "";
-    } catch {
-      return "";
-    }
-  });
   const metrics = briefMetrics(rows || []);
   const ready = Object.keys(metrics).length > 0;
   return (
@@ -52,18 +54,32 @@ export function Journey({
               : "WAITING FOR DATA"
             : "GET STARTED"}
         </small>
-        <h2>{goal || "What would you like to improve?"}</h2>
+        <h2>{name ? "Welcome, " + name : "Welcome to InboxIQ"}</h2>
+        <div className="iqProgress">
+          {[
+            "Verify email",
+            "Choose goal",
+            "Connect account",
+            "First report",
+          ].map((label, i) => (
+            <span
+              key={label}
+              className={[true, !!goal, !!rows?.length, ready][i] ? "done" : ""}
+            >
+              {[true, !!goal, !!rows?.length, ready][i] ? "✓ " : i + 1 + ". "}
+              {label}
+            </span>
+          ))}
+        </div>
+        <p>What would you like to improve?</p>
+        <small role="status">{saving}</small>
         <div className="iqChoices">
           {goals.map((g) => (
             <button
               key={g}
               aria-pressed={goal === g}
-              onClick={() => {
-                set(g);
-                try {
-                  localStorage.setItem(key, g);
-                } catch {}
-              }}
+              disabled={saving === "Saving…"}
+              onClick={() => choose(g)}
             >
               {g}
             </button>
@@ -72,7 +88,7 @@ export function Journey({
         {!rows?.length ? (
           <p>
             Connect an email or CRM account for your first report. You can
-            explore the tools below immediately.{" "}
+            explore the tools in the menu now.{" "}
             <button onClick={connect}>Choose a connection →</button>
           </p>
         ) : (
@@ -94,33 +110,10 @@ export function Journey({
           />
         )}
       </section>
-      <details className="iqCard" open={!rows?.length}>
-        <summary>All tools · Analysis and planning</summary>
-        <p>
-          Tools open in a separate tab. Check each data label. Sample and
-          imported planning datasets stay separate from connected reports.
-        </p>
-        <div className="iqGrid">
-          {tools.map(
-            (name, i) =>
-              name && (
-                <a
-                  key={name}
-                  href={preview ? "/client" : "/client?tool=" + i}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {name} ↗
-                </a>
-              ),
-          )}
-        </div>
-        {preview && <p>Sign in to use tools.</p>}
-      </details>
     </>
   );
 }
-function Brief({ metrics, goal }: { metrics: Row; goal: string }) {
+export function Brief({ metrics, goal }: { metrics: Row; goal: string }) {
   const [result, show] = useState(""),
     [busy, wait] = useState(false),
     [yes, allow] = useState(false);
