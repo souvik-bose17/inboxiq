@@ -73,7 +73,7 @@ export function Connections({
           name +
           " report from " +
           title +
-          "? For full revocation, also remove the app in " +
+          "? This also permanently deletes related history, drafts, experiments and saved briefs. For full revocation, also remove the app in " +
           name +
           ".",
       )

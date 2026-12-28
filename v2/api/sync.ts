@@ -385,6 +385,19 @@ export default async function handler(req: any, res: any) {
       return json({ processed, failed });
     }
     if (req.method !== "POST") return fail(405);
+    if(req.body?.action==="pulse"){
+      const ticket=req.body.ticket
+      if(typeof ticket!=="string"||!idPattern.test(ticket)||!ready()||!(await rpc("redeem",{ticket},"iq_pulse")))return fail(401)
+      let processed=0,failed=0
+      const deadline=Date.now()+60000
+      while(processed<25&&Date.now()<deadline){
+        const job=await rpc("claim",{},"iq_pulse")
+        if(!job)break
+        if(!(await syncOne(job)))failed++
+        processed++
+      }
+      return json({processed,failed})
+    }
     const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
     if (!token) return fail(401);
     if (

@@ -1,3 +1,4 @@
+import {Pulse,usePulse} from "./Pulse";
 import { Connected } from "./Connected";
 import { tools, goals } from "./Journey";
 import { toolView } from "./customer.js";
@@ -180,6 +181,7 @@ export function Client({
     [error, say] = useState(""),
     [tick, poll] = useState(0),
     [search, find] = useState("");
+ const pulse=usePulse(db,owner,preview,items);
 
   useEffect(() => {
     const change = () => {
@@ -597,8 +599,9 @@ export function Client({
               )}
             </>
           )}
+          {[6,7,13,14].includes(page)&&<Pulse pulse={pulse} preview={preview} goal={goal}/>}
           {page !== 5 && (
-            <Connected
+            <Connected pulse={pulse}
               rows={items || []}
               page={page}
               goal={goal}

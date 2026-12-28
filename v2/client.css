@@ -483,3 +483,9 @@
   padding: 13px 0;
   border-top: 1px solid #e3e5ee;
 }
+
+.client .iqSource{padding:18px 0;border-top:1px solid #e4e6f0}
+.client .iqSource summary{font-weight:600}
+.client .iqVault{border-radius:12px;margin:12px 0;padding:12px;background:#f5f4ff}
+.client .iqVault button{margin:3px}
+.client .iqVault span{display:block;color:#4337ae}

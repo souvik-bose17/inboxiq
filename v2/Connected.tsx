@@ -1,3 +1,4 @@
+import {Vault,type usePulse} from "./Pulse";
 import { useState, useMemo } from "react";
 import { customerReport } from "./customer.js";
 import { dated, linkedOrders, clickPlan } from "./connected.js";
@@ -7,12 +8,13 @@ import { compare } from "./measure";
 const money = (c: number) =>
   "₹" + (c / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
 const pct = (n: number | null) => (n == null ? "—" : n.toFixed(2) + "%");
-export function Connected({
+export function Connected({pulse,
   page,
   rows,
   goal,
   preview,
 }: {
+  pulse:ReturnType<typeof usePulse>;
   page: number;
   rows: Row[];
   goal: string;
@@ -37,6 +39,15 @@ export function Connected({
   const group = stage || (goal === "Improve retention" ? "customer" : "lead");
   const size = crm?.[group];
   const k = campaign ? key(campaign) : "";
+  const source=pulse.history.find(r=>r.provider==="brevo")?.source
+  const draft=!campaign?"":copy[k] ??
+                    "Subject — " +
+                      campaign.name +
+                      "\n\n[Lead with one benefit]\n[Add one supporting detail]\n\n" +
+                      (goal === "Improve retention"
+                        ? "Return to your account"
+                        : "Explore the offer")
+;
   const expected = target === "" ? ctr : Number(target);
   const needed = clickPlan(campaign, expected);
   const values = results[k] || ["", "", "", ""];
@@ -126,21 +137,16 @@ export function Connected({
           {[1, 10].includes(page) && (
             <>
               <label>
-                Editable draft · cleared on connection settings or reload
+                Editable draft · save before leaving
                 <textarea
                   rows={7}
                   value={
-                    copy[k] ??
-                    "Subject — " +
-                      campaign.name +
-                      "\n\n[Lead with one benefit]\n[Add one supporting detail]\n\n" +
-                      (goal === "Improve retention"
-                        ? "Return to your account"
-                        : "Explore the offer")
+                    draft
                   }
                   onChange={(e) => write({ ...copy, [k]: e.target.value })}
                 />
               </label>
+              {!preview&&source&&campaign.id&&<Vault key={"draft-"+source+k} call={pulse.call} source={source} item={"draft-"+k} label="draft" value={{text:draft}} restore={b=>{if(typeof b.text==="string")write({...copy,[k]:b.text})}}/>}
               <button
                 onClick={() =>
                   write({
@@ -187,6 +193,7 @@ export function Connected({
                   ),
                 )}
               </div>
+              {!preview&&source&&campaign.id&&<Vault key={"test-"+source+k} call={pulse.call} source={source} item={"test-"+k} label="experiment" value={{values,target}} restore={b=>{if(Array.isArray(b.values)&&b.values.length===4&&b.values.every((v:unknown)=>typeof v==="string")){record({...results,[k]:b.values});aim(typeof b.target==="string"?b.target:"")}}}/>}
               {values.every(Boolean) && <p>{compare(values.map(Number))}</p>}
             </>
           )}
