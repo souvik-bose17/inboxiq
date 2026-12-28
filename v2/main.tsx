@@ -424,6 +424,9 @@ function Account() {
   if (db && owner === null && !preview)
     return <p role="status">Opening InboxIQ…</p>;
   if (isClient) {
+    const tool = new URLSearchParams(location.search).get("tool");
+    if (owner && !preview && tool !== null && /^(?:[0-7]|9|1[0-4])$/.test(tool))
+      return <Session key={owner} owner={owner} />;
     if (!db) return <p>Sign-in unavailable. Please try again later.</p>;
     return (
       <Client
@@ -483,7 +486,9 @@ function App({
   const [reports, report] = state<Row>({}),
     [archive, archived] = state("");
 
-  const [page, go] = state(6),
+  const [page, go] = state(
+      isClient ? Number(new URLSearchParams(location.search).get("tool")) : 6,
+    ),
     [rows, load] = state(campaigns),
     [subs, importSubs] = state<Row[]>(people),
     [picked, pick] = state("c07"),
@@ -949,7 +954,7 @@ function App({
             4,
             5,
             7,
-            ...(monitor.info?.operator ? [8] : []),
+            ...(!isClient && monitor.info?.operator ? [8] : []),
           ].map((i) => {
             const p = pages[i];
             const Icon = icons[i];
@@ -1030,6 +1035,13 @@ function App({
         </div>
       </aside>
       <main>
+        {isClient && (
+          <p>
+            <a href="/client">← Client overview</a> · Planning dataset ·{" "}
+            {sampleMode ? "Fictional sample" : "Imported campaigns"} · Connected
+            reports are labeled separately.
+          </p>
+        )}
         <Toolbar key={`toolbar-${page}`} {...props} title={pages[page]} />
         {page !== 6 && page < 6 && (
           <p className="context">
@@ -1039,12 +1051,14 @@ function App({
         )}
         {db && owner && (
           <div className="vaults">
-            <Spaces
-              db={db}
-              current={space}
-              owner={owner}
-              change={changeSpace}
-            />
+            {!isClient && (
+              <Spaces
+                db={db}
+                current={space}
+                owner={owner}
+                change={changeSpace}
+              />
+            )}
             <Cloud
               space={space}
               db={db}
@@ -1188,7 +1202,7 @@ function App({
           </>
         )}
         {page === 8 &&
-          (monitor.info?.operator ? (
+          (!isClient && monitor.info?.operator ? (
             <Tickets request={monitor.request} />
           ) : (
             <p>Operator access required.</p>

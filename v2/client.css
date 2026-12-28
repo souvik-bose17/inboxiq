@@ -268,3 +268,52 @@
     white-space: normal;
   }
 }
+.client .iqCard {
+  background: white;
+  border: 1px solid #e6e8f3;
+  border-radius: 18px;
+  margin: 14px 0;
+  padding: clamp(15px, 2vw, 26px);
+}
+.iqCard summary {
+  cursor: pointer;
+  color: #4539aa;
+  font-weight: 650;
+  padding: 8px 0;
+}
+.iqCard small {
+  color: #49675e;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.iqChoices {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.client .iqChoices button[aria-pressed="true"] {
+  background: #513bea;
+  color: white;
+}
+.iqGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 8px;
+}
+.client .iqGrid a {
+  background: #f5f5ff;
+  color: #372e82;
+  padding: 12px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.client .iqGrid a:hover {
+  background: #eae7ff;
+}
+.client .iqCard input[type="checkbox"] {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  accent-color: #513bea;
+}

@@ -42,3 +42,13 @@ test("CRM-only reports cannot imply campaign outcomes", () => {
   assert.equal(r.ctr, null);
   assert.equal(r.crm.customer, 4);
 });
+import {briefMetrics,dueSources} from './customer.js'
+test('only aggregate numeric fields reach local AI',()=>{
+const x=briefMetrics([{provider:'brevo',report:{campaigns:[{name:'private',delivered:100,uniqueClicks:5}]}},{provider:'hubspot',report:{all:30,lead:0,customer:'private',email:'private'}}])
+assert.deepEqual(x,{campaigns:1,delivered:100,campaignsWithClicksMeasured:1,clickPercent:5,contacts:30,leads:0})
+})
+test('refresh only due healthy sources',()=>{
+const r={provider:'hubspot',updated:new Date(0).toISOString()}
+assert.deepEqual(dueSources([r],299999),[])
+assert.deepEqual(dueSources([r,{...r,running:true},{...r,issue:true},{provider:'other'}],300000),[r])
+})

@@ -1,3 +1,4 @@
+import { Journey, Fresh } from "./Journey";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -272,6 +273,22 @@ export function Client({
             )}
           </div>
           {error && <p role="alert">{error}</p>}
+          {view !== 2 && !preview && !!items?.length && (
+            <Fresh
+              rows={items}
+              owner={owner}
+              db={db}
+              reload={() => poll((x) => x + 1)}
+            />
+          )}
+          {view === 0 && (
+            <Journey
+              rows={items}
+              owner={owner}
+              preview={preview}
+              connect={() => enter(2)}
+            />
+          )}
           {view === 2 ? (
             preview ? (
               <div className="clCard">

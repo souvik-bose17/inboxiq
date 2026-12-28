@@ -46,3 +46,27 @@ export function customerRoute(path, hash, pending, now) {
       pending <= now + 3600000)
   );
 }
+export function briefMetrics(rows) {
+  const { campaigns, rank, ctr, delivered, crm } = customerReport(rows);
+  const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
+  return Object.fromEntries(
+    Object.entries({
+      campaigns: campaigns.length || null,
+      delivered: count(delivered),
+      campaignsWithClicksMeasured: rank.length || null,
+      clickPercent: ctr == null ? null : Number(ctr.toFixed(2)),
+      contacts: count(crm?.all),
+      leads: count(crm?.lead),
+      customers: count(crm?.customer),
+    }).filter(([, v]) => v !== null),
+  );
+}
+export function dueSources(rows, now) {
+  return rows.filter(
+    (r) =>
+      ["brevo", "hubspot"].includes(r.provider) &&
+      !r.running &&
+      !r.issue &&
+      (!r.updated || now - Date.parse(r.updated) >= 300000),
+  );
+}
