@@ -1,3 +1,5 @@
+import { Client } from "./Client";
+import { customerRoute } from "./customer.js";
 import { Command } from "./Command";
 import { Target as GoalIcon } from "lucide-react";
 import { Analyst } from "./Analyst";
@@ -60,6 +62,21 @@ import {
   type Row,
 } from "./logic";
 import "./style.css";
+const isClient = customerRoute(
+  location.pathname,
+  location.hash,
+  (() => {
+    try {
+      return Number(localStorage.getItem("iq.client.redirect"));
+    } catch {
+      return 0;
+    }
+  })(),
+  Date.now(),
+);
+const preview =
+  isClient && new URLSearchParams(location.search).get("preview") === "1";
+if (isClient) document.title = "InboxIQ · Client workspace";
 const db =
   import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY
     ? createClient(
@@ -399,12 +416,25 @@ function field(
   );
 }
 function Account() {
-  const [owner, set] = state("");
+  const [owner, set] = state<string | null>(null);
   useEffect(() => {
     const sub = db?.auth.onAuthStateChange((_, s) => set(s?.user.id || ""));
     return () => sub?.data.subscription.unsubscribe();
   }, []);
-  return <Session key={owner} owner={owner} />;
+  if (db && owner === null && !preview)
+    return <p role="status">Opening InboxIQ…</p>;
+  if (isClient) {
+    if (!db) return <p>Sign-in unavailable. Please try again later.</p>;
+    return (
+      <Client
+        key={owner || "guest"}
+        db={db}
+        owner={owner || ""}
+        preview={preview}
+      />
+    );
+  }
+  return <Session key={owner || ""} owner={owner || ""} />;
 }
 function Session({ owner }: { owner: string }) {
   const [space, changeSpace] = state<Space>(personal);
@@ -937,6 +967,9 @@ function App({
         </nav>
         <details id="settings">
           <summary>Workspace settings</summary>
+          <a href="/client" target="_blank" rel="noopener">
+            Open client dashboard ↗
+          </a>
           <p>Local activity since first use</p>
           {Object.entries(usage).map(([k, v]) => (
             <p key={k}>

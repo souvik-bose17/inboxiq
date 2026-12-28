@@ -1,0 +1,270 @@
+.client {
+  min-height: 100dvh;
+  background: #f6f7fc;
+  color: #1b2037;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.client h1,
+.client h2,
+.client h3 {
+  color: #191d38;
+  letter-spacing: -0.035em;
+  margin: 5px 0 10px;
+  line-height: 1.2;
+}
+.client h1 {
+  font-size: clamp(27px, 3vw, 38px);
+}
+.client h2 {
+  font-size: 22px;
+}
+.client p,
+.clSources,
+.clStats span {
+  color: #5d647c;
+}
+.client button,
+.client input,
+.client a {
+  min-height: 42px;
+}
+.client button {
+  padding: 10px 14px;
+}
+.client input {
+  width: 100%;
+  margin-top: 7px;
+  background: white;
+  border: 1px solid #d7d9e7;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 16px;
+}
+.client a {
+  color: #5143c1;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.client small {
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: #5849bf;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.client :focus-visible {
+  outline: 3px solid #9c8fff;
+  outline-offset: 2px;
+}
+.clShell,
+.clWelcome {
+  max-width: 1240px;
+  margin: auto;
+  padding: 0 clamp(16px, 4vw, 52px);
+}
+.clBrand,
+.clTop,
+.clNav,
+.clHeading,
+.clLine,
+.clLinks,
+.clStats .clCard > div,
+.clRank div,
+.clSources {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.clBrand {
+  font-size: 22px;
+  letter-spacing: -1px;
+  font-weight: 750;
+  color: #1a1c39;
+}
+.clBrand svg {
+  background: linear-gradient(130deg, #9175ff, #4935d4);
+  padding: 7px;
+  color: white;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+.clTop,
+.clHeading,
+.clLine,
+.clRank div {
+  justify-content: space-between;
+}
+.clTop {
+  border-bottom: 1px solid #e0e3ef;
+  padding: 20px 0;
+}
+.clNav button {
+  background: transparent;
+  border-color: transparent;
+  color: #555978;
+}
+.clNav button[aria-current] {
+  color: #5037ca;
+  background: #eae6ff;
+}
+.clHeading {
+  margin: 30px 0 16px;
+  flex-wrap: wrap;
+}
+.clStats,
+.clCampaign,
+.clPair,
+.clWelcomeGrid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.clStats {
+  margin: 20px 0;
+}
+.clPair,
+.clWelcomeGrid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.clCard,
+.client .daily {
+  background: white;
+  border: 1px solid #e6e7f1;
+  border-radius: 20px;
+  padding: clamp(17px, 2vw, 26px);
+  box-shadow: 0 4px 18px #22246105;
+  min-width: 0;
+}
+.clStats strong {
+  display: block;
+  font-size: clamp(23px, 2.6vw, 34px);
+  letter-spacing: -1px;
+  margin: 12px 0 1px;
+}
+.clStats svg {
+  color: #6349db;
+}
+.clStats span,
+.clSources {
+  font-size: 12px;
+}
+.clSources {
+  flex-wrap: wrap;
+}
+.clSources span {
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: #ebedf6;
+}
+.clRank {
+  margin: 17px 0;
+}
+.clRank progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #6a52ea;
+}
+.clAction {
+  background: linear-gradient(125deg, #ebe7ff, #e6f5ff);
+  margin-bottom: 18px;
+}
+.clAction h2 {
+  margin-top: 18px;
+}
+.clLine,
+.clCampaign {
+  padding: 14px 0;
+  border-top: 1px solid #ededf4;
+}
+.clLinks {
+  gap: 20px;
+  padding: 24px 0;
+  font-size: 13px;
+}
+.clWelcome {
+  padding-top: 36px;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.client:has(.clWelcome) {
+  background:
+    radial-gradient(ellipse at 12% 42%, #e6e2ff, transparent 58%), #f8faff;
+}
+.clWelcomeGrid {
+  align-items: center;
+  gap: 7vw;
+  margin: auto 0;
+  padding: 50px 0;
+}
+.clWelcomeGrid h1 {
+  font-size: clamp(38px, 4.7vw, 64px);
+  line-height: 1.07;
+  margin: 20px 0;
+}
+.clWelcomeGrid > div p {
+  font-size: 17px;
+  max-width: 45ch;
+}
+.clWelcomeGrid form {
+  padding: clamp(22px, 3vw, 40px);
+}
+.clWelcomeGrid button {
+  margin-top: 16px;
+  width: 100%;
+}
+.clStart {
+  padding: clamp(22px, 4vw, 50px);
+}
+@media (max-width: 800px) {
+  .clStats {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .clPair,
+  .clWelcomeGrid {
+    grid-template-columns: 1fr;
+  }
+  .clWelcomeGrid {
+    padding: 32px 0;
+  }
+  .clCampaign {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .clTop {
+    flex-wrap: wrap;
+    padding: 12px 0;
+  }
+  .clNav {
+    order: 3;
+    width: 100%;
+    gap: 3px;
+  }
+  .clNav button {
+    flex: 1;
+    flex-direction: column;
+    font-size: 12px;
+    gap: 4px;
+    padding: 8px 2px;
+    min-width: 0;
+  }
+  .clHeading {
+    margin: 20px 0 12px;
+  }
+  .clStats .clCard {
+    padding: 13px;
+  }
+  .clStats .clCard > div {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .client .daily button {
+    white-space: normal;
+  }
+}

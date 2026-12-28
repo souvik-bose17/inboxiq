@@ -61,3 +61,11 @@ The seven modes cover diagnosis, weekly strategy, subject critique, audience opp
 Choose Growth center. Filter the campaign table under Campaigns, then prioritize revenue (INR), clicks or conversions. Connected provider snapshots remain separate. For each campaign with a positive delivery count and a known metric, the comparison is the median per delivery for all other usable campaigns. Multiply by the selected campaign's deliveries and subtract its reported result. Negative gaps are floored at zero. A missing benchmark stays blank. This is a planning scenario, not expected lift or incremental revenue.
 
 Track experiment stores the starting metric and baseline in the shared Growth plan. Set a hypothesis, review date, status and observed outcome. The tracker supports one plan per campaign. Save a workspace version before refreshing. Shared saves follow workspace access rules. Review dates do not schedule messages. AI briefs are optional, generated on demand from the previewed numbers and proposed action. Results are advisory and are not automatically saved.
+
+## Customer portal
+
+Share /client for desktop and mobile. The original root remains the full workspace, with support tickets restricted to the authorized operator. The portal uses the signed-in user's personal context. It does not expose team switching, support queues or private pilot setup keys. Use /client?preview=1 to explore a clearly labelled fictional dashboard without fetching customer reports.
+
+Email sign-up and sign-in use the existing Supabase email link flow. Allow the exact production /client redirect in Auth settings. A same-browser return to the root with an auth fragment also checks for a recent portal request. Before inviting customers, exercise sign-up with a fresh address and verify email delivery, callback, independent OAuth installation, refresh and disconnect. Provider registration may restrict installs. Private Brevo credentials are not offered to new clients.
+
+Reports are read-only daily snapshots. Reload fetches the stored snapshot. Refresh on Connections requests a provider update. Campaign click percentages use known clicks and positive deliveries. CRM totals remain independent. Rankings and gap suggestions run locally with no transfer to an AI provider.

@@ -8,12 +8,14 @@ export function Connections({
   title,
   category,
   q,
+  customer = false,
 }: {
   db: SupabaseClient;
   team: string;
   title: string;
   category: string;
   q: string;
+  customer?: boolean;
 }) {
   const [info, set] = useState<Row>(),
     [message, say] = useState(""),
@@ -195,17 +197,22 @@ export function Connections({
         imported rows.
       </p>
       <p role="status">{message}</p>
-      {info && !info.ready && (
-        <p>
-          Background reporting awaits server setup. One-time reports are
-          available below.
-        </p>
-      )}
+      {info && !info.ready && <p>Background reporting awaits server setup.</p>}
       {info &&
         filtered.map((p) => {
           const item = info.items.find((x: Row) => x.provider === p),
             label = p === "brevo" ? "Brevo" : "HubSpot";
           const mode = item?.mode || info.modes[p];
+          if (customer && !item && mode === "private")
+            return (
+              <section key={p}>
+                <b>{label} · Limited pilot</b>
+                <p>
+                  Public access is pending. This connection is currently limited
+                  to the pilot organization.
+                </p>
+              </section>
+            );
           return (
             <section key={p}>
               <b>
