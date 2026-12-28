@@ -453,3 +453,33 @@
     flex-wrap: wrap;
   }
 }
+.iqWork label {
+  display: block;
+  font-weight: 600;
+  margin: 14px 0;
+}
+.iqWork select,
+.iqWork textarea {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  background: white;
+  border: 1px solid #d7dbee;
+  border-radius: 10px;
+  color: #24243e;
+  padding: 12px;
+  margin-top: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+.iqWork li {
+  margin: 10px 0;
+}
+.iqMonth {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 13px 0;
+  border-top: 1px solid #e3e5ee;
+}

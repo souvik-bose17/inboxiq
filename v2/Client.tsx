@@ -1,3 +1,4 @@
+import { Connected } from "./Connected";
 import { tools, goals } from "./Journey";
 import { toolView } from "./customer.js";
 import { Signals } from "./Signals";
@@ -51,6 +52,10 @@ const demo = [
         "Back in stock",
       ].map((name, i) => ({
         name,
+        id: String(i + 1),
+        sentAt: new Date(
+          Date.UTC(2026, 10 - Math.floor(i / 2), 4 + i),
+        ).toISOString(),
         sent: [8200, 2450, 5800, 9900, 4300][i],
         hardBounces: [10, 5, 0, 8, 9][i],
         softBounces: [4, 3, 2, 1, 2][i],
@@ -592,6 +597,14 @@ export function Client({
               )}
             </>
           )}
+          {page !== 5 && (
+            <Connected
+              rows={items || []}
+              page={page}
+              goal={goal}
+              preview={preview}
+            />
+          )}
           {!preview && (
             <details
               hidden={page === 5}
@@ -604,7 +617,7 @@ export function Client({
               <summary>
                 {page === 7
                   ? "Show sync activity"
-                  : "Open " + tools[page] + " · Planning workspace"}
+                  : "Separate sample & CSV tools · " + tools[page]}
               </summary>
               {opened &&
                 renderTool(page === 5 ? 6 : page, (i) => enter(toolView(i)))}

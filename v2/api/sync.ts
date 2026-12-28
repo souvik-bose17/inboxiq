@@ -207,6 +207,12 @@ export async function report(
       campaigns: data.campaigns.slice(0, 50).map((x: Data) => {
         const stats = x.statistics?.globalStats;
         const row: Data = { name: String(x.name ?? x.id).slice(0, 160) };
+        if (Number.isSafeInteger(x.id) && x.id > 0) row.id = String(x.id);
+        if (
+          typeof x.sentDate === "string" &&
+          Number.isFinite(Date.parse(x.sentDate))
+        )
+          row.sentAt = new Date(x.sentDate).toISOString();
         for (const k of [
           "sent",
           "delivered",

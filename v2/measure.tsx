@@ -3,7 +3,7 @@ import { pipeline } from "./insights.js";
 import React, { useState } from "react";
 import Papa from "papaparse";
 import { pct, type Row } from "./logic";
-function compare([n, a, m, b]: number[]) {
+export function compare([n, a, m, b]: number[]) {
   if (
     ![n, a, m, b].every(Number.isSafeInteger) ||
     n <= 0 ||

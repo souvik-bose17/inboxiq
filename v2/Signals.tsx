@@ -30,7 +30,7 @@ export function Signals({
     9: plan,
     10: test,
     11: plan,
-    12: "Connect or import order data with campaign identifiers to measure revenue. Clicks alone do not establish sales.",
+    12: "Match order events to the campaign IDs below. Refresh Brevo if IDs are missing.",
     13: "Review the totals before authorizing an analysis.",
     14: goal === "Improve clicks" || !audience.length ? test : plan,
   };

@@ -289,7 +289,7 @@ export function Connections({
                 <>
                   <p>
                     {p === "brevo"
-                      ? "Names and aggregate performance of up to 50 sent campaigns."
+                      ? "IDs, send dates, names and aggregate performance of up to 50 sent campaigns."
                       : "Contact totals and lead and customer counts. No contact list stored."}
                   </p>
                   {p === "hubspot" && (
