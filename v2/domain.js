@@ -95,7 +95,8 @@ const DOMAIN = (() => {
         const r = (await dns(m[2], "TXT")).list.find((x) =>
           /^v=spf1(\s|$)/i.test(x),
         );
-        if (r) n += await lookups(r, seen);
+        if (!r) throw Error("Missing SPF dependency");
+        n += await lookups(r, seen);
       }
     }
     return n;
@@ -117,6 +118,13 @@ const DOMAIN = (() => {
         a: "Merge them into one record.",
         r,
       };
+    if (n === -1)
+      return {
+        s: "unknown",
+        t: "SPF dependency unavailable",
+        a: "Check included domains and retry the lookup.",
+        r,
+      };
     if (n > 10)
       return {
         s: "bad",
@@ -125,7 +133,7 @@ const DOMAIN = (() => {
         a: "Remove services you no longer use.",
         r,
       };
-    const all = /([+?~-]?)all\b/i.exec(r[0]);
+    const all = /(?:^|\s)([+?~-]?)all(?=\s|$)/i.exec(r[0]);
     if (all && (all[1] === "" || all[1] === "+"))
       return {
         s: "bad",
@@ -207,7 +215,7 @@ const DOMAIN = (() => {
       dns("_dmarc." + name, "TXT"),
       ...sels.map((s) =>
         dns(`${s}._domainkey.${name}`, "TXT").then(
-          (r) => ({ s, r: r.list.find((x) => /(^|;)\s*p=/i.test(x)) }),
+          (r) => ({ s, keys: r.list.filter((x) => /(^|;)\s*p\s*=/i.test(x)) }),
           () => ({ s, err: 1 }),
         ),
       ),
@@ -218,7 +226,9 @@ const DOMAIN = (() => {
     if (rec.length === 1)
       try {
         n = await lookups(rec[0]);
-      } catch {}
+      } catch {
+        n = -1;
+      }
     let d = dm.list,
       from = "";
     const parts = name.split(".");
@@ -234,8 +244,16 @@ const DOMAIN = (() => {
         from = up;
       }
     }
-    const hit = dk.filter((x) => x.r && /p=\s*[A-Za-z0-9+/]/.test(x.r)),
-      off = dk.filter((x) => x.r && !hit.includes(x)),
+    const keys = dk.map((x) => ({ ...x, r: x.keys?.[0] }));
+    const hit = keys.filter(
+        (x) =>
+          x.keys?.length === 1 &&
+          (!/^v=/i.test(x.r) || /^v=DKIM1\s*;/i.test(x.r)) &&
+          /(?:^|;)\s*p\s*=\s*(?:[A-Za-z0-9+\/]{4}){4,}(?:[A-Za-z0-9+\/]{2}==|[A-Za-z0-9+\/]{3}=)?\s*(?:;|$)/.test(
+            x.r,
+          ),
+      ),
+      off = keys.filter((x) => x.r && !hit.includes(x)),
       err = dk.some((x) => x.err);
     const dkim = hit.length
       ? {
@@ -244,24 +262,30 @@ const DOMAIN = (() => {
           p: `Found under ${hit.map((x) => `“${x.s}”`).join(", ")}. This shows a key is published, not that every email is signed with it.`,
           r: hit.slice(0, 2).map((x) => x.r),
         }
-      : off.length
+      : err
         ? {
-            s: "warn",
-            t: "DKIM key switched off",
-            p: `The key under “${off[0].s}” is empty, which means it was withdrawn.`,
-            a: "Check that your sending service uses a different key.",
-          }
-        : {
             s: "unknown",
-            t: extra
-              ? `No DKIM key under “${extra}”`
-              : "DKIM not found, but it may exist",
-            p: extra
-              ? "Check the selector name in your sending service."
-              : `We tried ${SEL.length} common names. DKIM keys can have any name, so this isn’t a failure.` +
-                (err ? " Some lookups didn’t finish." : ""),
-            a: "Find “s=” in the DKIM-Signature line of an email you sent, and enter it as the selector.",
-          };
+            t: "DKIM lookup incomplete",
+            a: "Retry with your provider’s exact selector.",
+          }
+        : extra && off.length
+          ? {
+              s: "bad",
+              t: "Unusable DKIM record",
+              p: `The key under “${off[0].s}” is empty, malformed or ambiguous.`,
+              a: "Check that your sending service uses a different key.",
+            }
+          : {
+              s: extra ? "bad" : "unknown",
+              t: extra
+                ? `No DKIM key under “${extra}”`
+                : "DKIM not found, but it may exist",
+              p: extra
+                ? "Check the selector name in your sending service."
+                : `We tried ${SEL.length} common names. DKIM keys can have any name, so this isn’t a failure.` +
+                  (err ? " Some lookups didn’t finish." : ""),
+              a: "Find “s=” in the DKIM-Signature line of an email you sent, and enter it as the selector.",
+            };
     const real = mx.list.filter((x) => !/^0\s+\.$/.test(x));
     return {
       items: [

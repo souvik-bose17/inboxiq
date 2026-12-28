@@ -1,3 +1,4 @@
+import { Health } from "./Health";
 import { Desk, eligible as permitted } from "./desk";
 import { Measure, CRM } from "./measure";
 import { Journey, parseSeries, useSeries } from "./journeys";
@@ -551,7 +552,11 @@ function App({
     err("");
     try {
       const res = await DNS.check(host, selector);
-      if (res.missing) err("Domain not found");
+      if (res.missing)
+        err(
+          host +
+            " · DNS returned NXDOMAIN. Check the spelling and DNS publication before retrying. No score calculated.",
+        );
       else
         save(
           [
@@ -1453,7 +1458,7 @@ function App({
               metric. Demo bounce and complaint counts are synthetic.
             </p>
             <article>
-              <h3 id="dnsCheck">Check a sending domain</h3>
+              <h3 id="dnsCheck">Check domain health</h3>
               <div className="row">
                 {field("Domain", domain, setDomain)}
                 {field("DKIM selector (optional)", selector, setSel)}
@@ -1468,9 +1473,21 @@ function App({
               </p>
               <p role="alert">{error}</p>
             </article>
+            {history[0] && !error && !busy && (
+              <Health
+                report={history[0]}
+                previous={history
+                  .slice(1)
+                  .find(
+                    (x) =>
+                      x.host === history[0].host &&
+                      x.selector === history[0].selector,
+                  )}
+              />
+            )}
             {history[0] && (
               <article>
-                <h3>DNS changes · {history[0].host}</h3>
+                <h3>Previous checks · {history[0].host}</h3>
                 {(() => {
                   const h = history[0],
                     prev = history
