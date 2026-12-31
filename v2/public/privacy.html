@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Privacy policy · InboxIQ</title>
+    <link rel="stylesheet" href="/info.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/"
+          ><img src="/inboxiq.png" width="38" height="38" alt="" />InboxIQ</a
+        ><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a
+        ><a href="/support.html">Support</a>
+      </nav>
+    </header>
+    <main>
+      <small>INBOXIQ &nbsp; / &nbsp; FREE PILOT</small>
+      <h1>Privacy policy</h1>
+      <small>Effective 27 December 2026 · Version 1.2</small>
+      <p>
+        Souvik Bose operates InboxIQ as an individual developer. This policy
+        covers the free testing service and its optional integrations. Use the
+        <a href="/support.html">private request form</a> for questions or to
+        exercise your rights.
+      </p>
+      <h2>What we collect and why</h2>
+      <p>
+        We use your email address, sign-in identifier, workspace membership and
+        role to authenticate you and control access. We process your work to
+        provide reports and restore the versions you choose to save. Versions
+        can contain campaign names, audience rows, drafts, plans, experiments,
+        DNS results and one-time reports. Use fictional or authorized test data
+        only.
+      </p>
+      <p>
+        We store session information, preferences and usage counters in your
+        browser. Optional event sync records feature activity for your signed-in
+        account. Vercel hosts the site and server functions. Supabase provides
+        sign-in and database storage. They may process request metadata
+        including IP addresses, timestamps and browser details for delivery and
+        security.
+      </p>
+      <h2>Optional hourly reporting and saved work</h2><p>When you enable hourly reporting we keep a daily UTC snapshot of aggregate performance or CRM counts for weekly comparisons until you disable the feature or disconnect. Disabling erases that history. Drafts, experiment inputs and locally generated AI briefs that you explicitly save are stored in your personal account until disconnection or account deletion. Disconnecting removes the associated saved work. AI analysis of these snapshots runs on your device. Order CSV contents remain local.</p><h2>Brevo campaign reporting</h2>
+      <p>
+        With the workspace owner’s authorization, InboxIQ uses
+        <code>campaigns.email:read</code> to fetch up to 50 recent sent
+        campaigns. It keeps campaign IDs, send dates, names and aggregate metrics such as sends,
+        deliveries, views, clicks, bounces, complaints and unsubscribes. Names
+        may contain personal information. This integration does not read contact
+        lists, edit campaigns or send email.
+      </p>
+      <p>
+        For daily reporting we store an encrypted refresh token and the most
+        recent successful report. We use short-lived access tokens during
+        requests. Manual or scheduled refresh replaces the snapshot on success.
+        A failed update can leave an older snapshot visible. The separate
+        one-time pilot discards its tokens after the request.
+      </p>
+      <aside>
+        To stop daily access, the owner can select
+        <strong>Integrations → Daily reports → Disconnect Brevo</strong>. This
+        deletes the active token and daily report. Revoke the app in Brevo as
+        well to remove the provider grant. A request already in progress may
+        finish.
+      </aside>
+      <h2>HubSpot daily reporting</h2>
+      <p>
+        HubSpot OAuth grants account-level contact read access. With your
+        authorization we use three contact searches for totals across all
+        contacts and the lead and customer lifecycle stages. For daily reporting, each search
+        requests at most one matching record with its ID. We discard individual
+        records and keep only the latest counts, sync status, timestamps and an
+        encrypted refresh token tied to the workspace. Members can see the
+        totals. We do not send these reports to AI providers.
+      </p>
+      <p>
+        Disconnect HubSpot in Daily reports to delete the active credential and
+        report. Remove InboxIQ Reporting in HubSpot to revoke the provider
+        grant. Separate one-time reports in saved versions remain until deleted.
+        See the <a href="/hubspot.html">HubSpot guide</a>.
+      </p>
+      <p>Separately, workspace owners who confirm permission can request up to 200 contact IDs and lifecycle stages for analysis. The server replaces IDs with temporary identifiers for each request. The audience view is discarded on leaving the page and is not stored in saved versions or used for outreach. Journey settings and draft content can be included in saved versions.</p>
+      <h2>Integration monitoring</h2>
+      <p>Workspace members can see connection and sync events, including
+      provider, time, result and failure category. This history remains after
+      disconnect. The daily worker removes entries older than 90 days when
+      it runs. Event records do not contain credentials or report content.</p>
+      <h2>Sharing and optional services</h2>
+      <p>
+        Members can see reports and saved versions in their shared workspace.
+        Personal workspaces are separate. The operator and authorized
+        infrastructure personnel may access records for support, security or
+        legal obligations. We do not sell personal data or use Brevo reports for
+        advertising.
+      </p>
+      <p>
+        HubSpot’s one-time pilot uses a temporary service key to calculate
+        counts without storing the key or contact records. Optional AI requests
+        send the submitted brief or summary to the selected available provider,
+        such as Google Gemini. Use fictional content only. DNS checks send
+        domain queries to Cloudflare or Google. Google Postmaster traffic
+        access, if enabled, requires separate authorization. Providers may
+        process data outside your country.
+      </p>
+      <h2>Review schedules and permission history</h2>
+      <p>Publishing a review queue stores subjects, due times and review status separately from versions. Workspace members can see this information. Replace or clear the queue in Journeys. Consent records store a pseudonymous profile ID, decision, time and evidence reference. Members see the latest decision. Only owners see evidence. History remains until workspace or account deletion, or an approved deletion request. No sending is enabled.</p>
+      <p>The optional website SDK buffers events in page memory after consent. It does not transmit events to InboxIQ. Exported files are controlled by the person who exports them.</p>
+      <h2>Requests and retention</h2>
+      <p>
+        The support form stores your reply address, topic, message, time,
+        reference number and a keyed fingerprint of your network address to
+        limit abuse. The operator uses these records to investigate, respond and
+        handle privacy requests. We review closed requests for deletion when no
+        longer needed for follow-up, security or legal obligations. The form
+        does not automatically erase them.
+      </p>
+      <p>
+        Saved versions and opt-in usage events have no automatic expiry. Delete
+        versions individually or contact us for help removing account data.
+        Disconnecting does not remove separate one-time copies saved in versions
+        or exports. Clear browser storage on shared devices. Service logs and
+        backup copies can remain until provider retention cycles expire.
+      </p>
+      <h2>Your choices</h2>
+      <p>
+        Use <a href="/support.html">Privacy &amp; support</a> for access,
+        correction, export, deletion, consent withdrawal or a complaint. We may
+        verify your identity and coordinate shared data requests with the
+        workspace owner. You can also contact your local data protection
+        authority where applicable. We will post updates here with a revised
+        effective date.
+      </p>
+    </main>
+    <footer>
+      InboxIQ · Souvik Bose <a href="/privacy.html">Privacy</a
+      ><a href="/terms.html">Terms</a><a href="/support.html">Support</a>
+    </footer>
+  </body>
+</html>

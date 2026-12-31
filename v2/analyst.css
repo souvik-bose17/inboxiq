@@ -1,0 +1,100 @@
+.lab {
+  max-width: 1240px;
+  margin: auto;
+}
+.labTitle,
+.labModes,
+.labMetric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.labTitle span,
+.labModes button[aria-pressed="true"] {
+  color: #4934bd;
+  background: #ebe7ff;
+  border-color: #c3baff;
+}
+.labTitle span {
+  border-radius: 25px;
+  padding: 7px 14px;
+  font-weight: 600;
+}
+.lab small {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #6053b0;
+}
+.labModes {
+  justify-content: flex-start;
+  margin: 18px 0;
+  gap: 6px;
+}
+.labModes button {
+  font-size: 13px;
+  border-radius: 20px;
+}
+.labGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.labGrid section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: clamp(16px, 2vw, 28px);
+}
+.labGrid h2 {
+  font-size: 21px;
+  margin: 6px 0;
+}
+.labGrid h3 {
+  margin: 18px 0 6px;
+  color: #5140b7;
+}
+.labMetric {
+  border-bottom: 1px solid #edecf4;
+  padding: 8px 0;
+  color: #575874;
+}
+.labMetric b {
+  font-variant-numeric: tabular-nums;
+  color: #26213e;
+}
+.labGrid select {
+  max-width: 100%;
+  width: 100%;
+}
+.labGrid pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f5f5fb;
+  color: #2a2545;
+  padding: 16px;
+  border-radius: 12px;
+  font: inherit;
+  line-height: 1.65;
+}
+.labGrid details {
+  margin-top: 18px;
+}
+.labGrid .primary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 850px) {
+  .labGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.labCallout {
+  background: #f2efff;
+  color: #4333a5;
+  padding: 14px;
+  border-radius: 12px;
+  font-weight: 600;
+}

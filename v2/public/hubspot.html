@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>HubSpot reporting · InboxIQ</title>
+    <link rel="stylesheet" href="/info.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/"
+          ><img src="/inboxiq.png" width="38" height="38" alt="" />InboxIQ</a
+        ><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a
+        ><a href="/support.html">Support</a>
+      </nav>
+    </header>
+    <main>
+      <small>INBOXIQ &nbsp; / &nbsp; FREE PILOT</small>
+      <h1>HubSpot reporting</h1>
+      <p>
+        InboxIQ Reporting shows three counts from your HubSpot account. The
+        integration is free. You need an InboxIQ workspace and permission to
+        install apps and grant contact access in HubSpot.
+      </p>
+      <aside>
+        <strong>Read-only access.</strong> HubSpot grants access to contact
+        records across the account. InboxIQ requests aggregate counts and
+        discards individual results. No emails are sent and no CRM records are
+        modified.
+      </aside>
+      <h2>Connect a workspace</h2>
+      <ol>
+        <li>
+          Sign in to <a href="/">InboxIQ</a> and select a workspace you own. All
+          members of that workspace can view its reports.
+        </li>
+        <li>
+          Open <strong>Integrations → Daily reports</strong>. If you see “App
+          registration pending”, OAuth is not available yet. The separate
+          one-time pilot does not enable daily reporting.
+        </li>
+        <li>
+          Choose <strong>Enable daily HubSpot reports</strong>, confirm the
+          workspace and select the correct HubSpot account. Approve the OAuth
+          and contact read permissions only if authorized. No API key is needed
+          for this flow.
+        </li>
+        <li>
+          Return to InboxIQ and expand <strong>Latest HubSpot report</strong>.
+          Use Reload status if another team member has refreshed the results.
+        </li>
+      </ol>
+      <h2>Understand the counts</h2>
+      <p>
+        Contacts includes all contacts returned by search. Leads and Customers
+        count the exact lifecycle stages “lead” and “customer”. Other stages are
+        excluded from those two counts. Search indexing and custom lifecycle
+        stages can affect comparisons.
+      </p>
+      <h2>Refresh or disconnect</h2>
+      <p>
+        The owner can refresh manually after 30 seconds. A daily job checks for
+        reports due for refresh. Failed requests leave the last successful
+        snapshot in place. Check its timestamp before using it.
+      </p>
+      <p>
+        Choose <strong>Disconnect HubSpot</strong> to remove the saved token and
+        report in InboxIQ. To revoke the provider grant, uninstall InboxIQ
+        Reporting in HubSpot’s Connected Apps. Check whether others use that
+        installation first. If authorization expires, disconnect and reconnect.
+      </p>
+      <p>
+        Need help? <a href="/support.html">Send a private request</a>. Never
+        share API keys, login links, contact lists or tokens.
+      </p>
+    </main>
+    <footer>
+      InboxIQ · Souvik Bose <a href="/privacy.html">Privacy</a
+      ><a href="/terms.html">Terms</a><a href="/support.html">Support</a>
+    </footer>
+  </body>
+</html>

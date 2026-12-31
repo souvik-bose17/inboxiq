@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Privacy &amp; support · InboxIQ</title>
+    <link rel="stylesheet" href="/info.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/"
+          ><img src="/inboxiq.png" width="38" height="38" alt="" />InboxIQ</a
+        ><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a
+        ><a href="/support.html">Support</a>
+      </nav>
+    </header>
+    <main>
+      <small>INBOXIQ &nbsp; / &nbsp; FREE PILOT</small>
+      <h1>Privacy &amp; support</h1>
+      <p>
+        Send a private request to Souvik Bose, the developer of InboxIQ. You can
+        use this form without signing in. Keep the reference number shown after
+        submission.
+      </p>
+      <form id="request" method="post" action="/api/support">
+        <label for="topic">What do you need?</label
+        ><select id="topic" name="topic">
+          <option value="Support">Product or integration help</option>
+          <option value="Privacy">Privacy, access or correction</option>
+          <option value="Deletion">Account or data deletion</option>
+          <option value="Security">Report a security concern</option>
+        </select>
+        <label for="email">Reply email</label
+        ><input
+          id="email"
+          type="email"
+          name="email"
+          autocomplete="email"
+          required
+          maxlength="254"
+          placeholder="you@example.com"
+        />
+        <label for="message">How can we help?</label
+        ><textarea
+          id="message"
+          name="message"
+          required
+          minlength="10"
+          maxlength="2000"
+          rows="5"
+          aria-describedby="hint"
+        ></textarea>
+        <small id="hint"
+          >10–2,000 characters. Leave out passwords, login links, API keys and
+          subscriber data.</small
+        >
+        <input hidden name="website" tabindex="-1" autocomplete="off" />
+        <p>
+          We store your message and reply address in a private support queue.
+          Deletion requests require verification. See our
+          <a href="/privacy.html" target="_blank" rel="noopener"
+            >privacy policy</a
+          >.
+        </p>
+        <button type="submit">Send request</button>
+      </form>
+      <div id="result" role="status" tabindex="-1"></div>
+      <noscript>Enable JavaScript to send a private request.</noscript>
+      <script src="/support.js"></script>
+    </main>
+    <footer>
+      InboxIQ · Souvik Bose <a href="/privacy.html">Privacy</a
+      ><a href="/terms.html">Terms</a><a href="/support.html">Support</a>
+    </footer>
+  </body>
+</html>
