@@ -1,3 +1,4 @@
+import {HighLevel} from "./HighLevel"
 import { Diagnostics } from "./Diagnostics";
 import { ListFilter } from "lucide-react";
 import { Pulse, usePulse } from "./Pulse";
@@ -444,6 +445,7 @@ export function Client({
                       provider’s window. Return to Overview after the first
                       refresh. Allow pop-ups for InboxIQ.
                     </p>
+                    <HighLevel key={owner!} db={db}/>
                     <Connections
                       db={db}
                       title="Personal"

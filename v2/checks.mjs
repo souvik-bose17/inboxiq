@@ -862,3 +862,33 @@ test("website buffer requires consent, deduplicates orders and clears on withdra
  t.consent(false)
  assert.equal(t.csv().split("\n").length,1)
 })
+
+import {formTotals,formsPilot} from './api/sync.ts'
+test("HighLevel returns only totals, even for repeat contacts",async()=>{
+ const result=await formTotals("demo","fixture",async(url,opts)=>{
+ assert.equal(new URL(url.toString()).searchParams.get('limit'),'100')
+ assert.equal(opts.redirect,'error')
+ return Response.json({submissions:[{id:'a',contactId:'private',email:'private'},{id:'b',contactId:'private'},{id:'c'}]})
+ })
+ assert.equal(result.linked,2);assert.equal(result.distinct,1);assert.equal(result.total,3)
+ assert.ok(!JSON.stringify(result).includes("private"))
+})
+test("HighLevel rejects malformed pages and distinguishes empty results",async()=>{
+ await assert.rejects(formTotals('demo','test',async()=>Response.json({})))
+ assert.equal((await formTotals('demo','test',async()=>Response.json({submissions:[]}))).total,0)
+})
+test("HighLevel private connection binds to account and clears",async()=>{
+ const old=process.env.IQ_SYNC_KEY,orig=globalThis.fetch
+ try{
+ process.env.IQ_SYNC_KEY='aa'.repeat(32)
+ globalThis.fetch=async()=>Response.json({submissions:[]})
+ let cookie=''
+ const res={setHeader:(k,v)=>cookie=v,status:n=>({json:x=>x})}
+ const run=(operation,id='one')=>formsPilot({headers:{cookie},body:{operation,secret:'pit-'+'x'.repeat(36),locationId:'a'.repeat(20)}},res,id)
+ assert.equal((await run('connect')).connected,true)
+ assert.match(cookie,/HttpOnly/);assert.ok(!cookie.includes('pit-'))
+ assert.equal((await run('status','two')).connected,false)
+ assert.equal((await run('refresh')).connected,true)
+ await run('disconnect');assert.equal((await run('status')).connected,false)
+ }finally{globalThis.fetch=orig;if(old===undefined)delete process.env.IQ_SYNC_KEY;else process.env.IQ_SYNC_KEY=old}
+})

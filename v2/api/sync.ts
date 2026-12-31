@@ -415,6 +415,7 @@ export default async function handler(req: any, res: any) {
     );
     const user = (await client.auth.getUser(token)).data.user;
     if (!user) return fail(401);
+    if(action==="highlevel"&&!team)return await formsPilot(req,res,user.id)
     let owner = true;
     if (team) {
       const { data } = await client
@@ -621,4 +622,40 @@ export default async function handler(req: any, res: any) {
   } catch (e) {
     return fail(e instanceof Error && e.message === "reauthorize" ? 403 : 502);
   }
+}
+
+const hlCookie = "__Host-iq-forms"
+export async function formTotals(locationId:string, token:string, request=fetch){
+ const url=new URL('https://services.leadconnectorhq.com/forms/submissions')
+ url.search=new URLSearchParams({locationId,page:"1",limit:"100"}).toString()
+ const response=await request(url,{headers:{Authorization:"Bearer "+token,Version:"v4",Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(12000)})
+ if(!response.ok) return {failure:response.status}
+ const rows=(await response.json())?.submissions
+ if(!Array.isArray(rows)||rows.length>100||rows.some(x=>!x||typeof x.id!=="string"||!x.id))throw Error("invalid report")
+ const linked=rows.filter(x=>typeof x.contactId==="string"&&x.contactId.trim())
+ return {total:rows.length,linked:linked.length,distinct:new Set(linked.map(x=>x.contactId)).size,checked:new Date().toISOString()}
+}
+export async function formsPilot(req:any,res:any,uid:string){
+ const {operation,locationId,secret}=req.body
+ const send=(status:number,x:Data)=>res.status(status).json(x)
+ const cookie=(value:string,age:number)=>res.setHeader("Set-Cookie",hlCookie+"="+value+"; Path=/; Max-Age="+age+"; HttpOnly; SameSite=Strict; Secure")
+ if(operation==="disconnect"){cookie("",0);return send(200,{connected:false})}
+ const context="forms-v1:"+uid
+ let credentials
+ try{
+ const encrypted=(req.headers.cookie||'').split(/;\s*/).find((v:string)=>v.startsWith(hlCookie+"="))?.slice(hlCookie.length+1)
+ if(encrypted) credentials=JSON.parse(unseal(encrypted,context))
+ }catch{}
+ if(operation==="status")return send(200,{connected:!!credentials,locationId:credentials?.locationId})
+ if(operation==="connect"){
+ if(credentials)return send(409,{error:"Disconnect this browser first."})
+ if(typeof secret!=="string"||!/^pit-[a-zA-Z0-9_-]{16,256}$/.test(secret)||typeof locationId!=="string"||!/^[A-Za-z0-9]{10,40}$/.test(locationId))return send(400,{error:"Check your location ID and private integration token."})
+ credentials={locationId,secret}
+ }else if(operation!=="refresh"||!credentials)return send(400,{error:"Connect HighLevel first."})
+ try{
+ const report=await formTotals(credentials.locationId,credentials.secret)
+ if("failure" in report)return send(422,{error:"HighLevel returned "+report.failure+". Check location, forms read access and token validity."})
+ if(operation==="connect")cookie(seal(JSON.stringify(credentials),context),2592000)
+ return send(200,{connected:true,locationId:credentials.locationId,report})
+ }catch{return send(502,{error:"No valid HighLevel report received. Retry later."})}
 }
