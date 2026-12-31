@@ -366,6 +366,7 @@ export default async function handler(req: any, res: any) {
         return fail(401);
       if (!ready()) return json({ inactive: true });
       await rpc("started", {}, "iq_ops").catch(() => {});
+      const hlRun=dailyHL().catch(()=>({unavailable:true}));
       const dnsRun = dailyDNS().catch(() => ({ unavailable: true }));
       let processed = 0,
         failed = 0;
@@ -382,7 +383,7 @@ export default async function handler(req: any, res: any) {
       await rpc("finished", {}, "iq_ops");
       if ("unavailable" in dns || dns.stored !== dns.attempted)
         console.warn("DNS batch incomplete");
-      return json({ processed, failed });
+      const hl=await hlRun;if("unavailable" in hl||hl.failed)console.warn("HighLevel batch incomplete");return json({ processed, failed });
     }
     if (req.method !== "POST") return fail(405);
     if(req.body?.action==="pulse"){
@@ -625,7 +626,7 @@ export default async function handler(req: any, res: any) {
 }
 
 const hlCookie = "__Host-iq-forms"
-export async function formTotals(locationId:string, token:string, request=fetch){
+export async function formTotals(locationId:string, token:string, request=fetch,verify=false){
  const url=new URL('https://services.leadconnectorhq.com/forms/submissions')
  url.search=new URLSearchParams({locationId,page:"1",limit:"100"}).toString()
  const response=await request(url,{headers:{Authorization:"Bearer "+token,Version:"v4",Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(12000)})
@@ -633,28 +634,76 @@ export async function formTotals(locationId:string, token:string, request=fetch)
  const rows=(await response.json())?.submissions
  if(!Array.isArray(rows)||rows.length>100||rows.some(x=>!x||typeof x.id!=="string"||!x.id))throw Error("invalid report")
  const linked=rows.filter(x=>typeof x.contactId==="string"&&x.contactId.trim())
- return {total:rows.length,linked:linked.length,distinct:new Set(linked.map(x=>x.contactId)).size,checked:new Date().toISOString()}
+ const ids=Array.from(new Set<string>(linked.map(x=>x.contactId)))
+ const sources={newsletter:0,search:0,social:0,other:0,unknown:0}
+ for(const x of rows){
+ const ev=x.others?.eventData
+ let tag=x.utm_source||x.others?.utm_source||ev?.utmSource||ev?.utm_source
+ if(!tag&&typeof ev?.page?.url==="string"){try{tag=new URL(ev.page.url).searchParams.get("utm_source")}catch{}}
+ if(tag==='iq_newsletter')sources.newsletter++
+ else if(tag==='iq_search')sources.search++
+ else if(tag==='iq_social')sources.social++
+ else if(tag)sources.other++
+ else sources.unknown++
+ }
+ let verified=0,missing=0,unavailable=0
+ if(verify){
+ await Promise.all(ids.slice(0,5).map(async id=>{
+ if(!/^[A-Za-z0-9_-]+$/.test(id)){unavailable++;return}
+ try{
+ const res=await request(new URL("https://services.leadconnectorhq.com/contacts/"+id),{headers:{Authorization:"Bearer "+token,Version:"v4",Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(6000)})
+ if(res.status===404){missing++;return}
+ if(res.ok){const {contact}=await res.json();if(contact?.id===id&&contact.locationId===locationId){verified++;return}}
+ }catch{}
+ unavailable++
+ }))
+ }
+ return {total:rows.length,linked:linked.length,distinct:ids.length,checked:new Date().toISOString(),sources,...(verify?{verified,missing,unavailable,unchecked:Math.max(0,ids.length-5)}:{})}
 }
-export async function formsPilot(req:any,res:any,uid:string){
+const hlStore=(op:string,p:Data)=>rpc(op,p,"iq_highlevel")
+export async function dailyHL(store=hlStore,request=fetch){
+ const jobs:Data[]=await store("due",{})
+ const outcomes=await Promise.allSettled(jobs.map(async job=>{
+ const uid=job.owner_id
+ const {locationId,secret}=JSON.parse(unseal(job.sealed,'hl-daily:'+uid))
+ const report=await formTotals(locationId,secret,request,true)
+ if("failure" in report)throw Error("request")
+ await store("save",{uid,generation:job.generation,report})
+ }))
+ return {attempted:jobs.length,failed:outcomes.filter(x=>x.status==='rejected').length}
+}
+export async function formsPilot(req:any,res:any,uid:string,store=hlStore){
  const {operation,locationId,secret}=req.body
  const send=(status:number,x:Data)=>res.status(status).json(x)
  const cookie=(value:string,age:number)=>res.setHeader("Set-Cookie",hlCookie+"="+value+"; Path=/; Max-Age="+age+"; HttpOnly; SameSite=Strict; Secure")
- if(operation==="disconnect"){cookie("",0);return send(200,{connected:false})}
+ if(operation==="disconnect"){await store("disconnect",{uid});cookie("",0);return send(200,{connected:false})}
  const context="forms-v1:"+uid
- let credentials
+ let credentials:Data|undefined
  try{
  const encrypted=(req.headers.cookie||'').split(/;\s*/).find((v:string)=>v.startsWith(hlCookie+"="))?.slice(hlCookie.length+1)
  if(encrypted) credentials=JSON.parse(unseal(encrypted,context))
  }catch{}
+ const account=await store("get",{uid})
+ const daily=(row:Data)=>send(200,{connected:true,daily:true,failed:row.failed,history:row.history,report:row.history?.[0],locationId:credentials?.locationId})
+ if(account){
+ credentials=JSON.parse(unseal(account.sealed,"hl-daily:"+uid))
+ if(operation==="status"||operation==="enable")return daily(account)
+ }
  if(operation==="status")return send(200,{connected:!!credentials,locationId:credentials?.locationId})
  if(operation==="connect"){
  if(credentials)return send(409,{error:"Disconnect this browser first."})
  if(typeof secret!=="string"||!/^pit-[a-zA-Z0-9_-]{16,256}$/.test(secret)||typeof locationId!=="string"||!/^[A-Za-z0-9]{10,40}$/.test(locationId))return send(400,{error:"Check your location ID and private integration token."})
  credentials={locationId,secret}
- }else if(operation!=="refresh"||!credentials)return send(400,{error:"Connect HighLevel first."})
+ }else if(!["enable","refresh"].includes(operation)||!credentials)return send(400,{error:"Connect HighLevel first."})
  try{
- const report=await formTotals(credentials.locationId,credentials.secret)
+ const report=await formTotals(credentials.locationId,credentials.secret,fetch,!!account||operation==="enable")
  if("failure" in report)return send(422,{error:"HighLevel returned "+report.failure+". Check location, forms read access and token validity."})
+ if(operation==="enable"){
+ const row=await store("enable",{uid,sealed:seal(JSON.stringify(credentials),"hl-daily:"+uid),report})
+ cookie("",0)
+ return daily(row)
+ }
+ if(account)return daily(await store("save",{uid,generation:account.generation,report}))
  if(operation==="connect")cookie(seal(JSON.stringify(credentials),context),2592000)
  return send(200,{connected:true,locationId:credentials.locationId,report})
  }catch{return send(502,{error:"No valid HighLevel report received. Retry later."})}

@@ -884,11 +884,32 @@ test("HighLevel private connection binds to account and clears",async()=>{
  globalThis.fetch=async()=>Response.json({submissions:[]})
  let cookie=''
  const res={setHeader:(k,v)=>cookie=v,status:n=>({json:x=>x})}
- const run=(operation,id='one')=>formsPilot({headers:{cookie},body:{operation,secret:'pit-'+'x'.repeat(36),locationId:'a'.repeat(20)}},res,id)
+ const run=(operation,id='one')=>formsPilot({headers:{cookie},body:{operation,secret:'pit-'+'x'.repeat(36),locationId:'a'.repeat(20)}},res,id,async()=>null)
  assert.equal((await run('connect')).connected,true)
  assert.match(cookie,/HttpOnly/);assert.ok(!cookie.includes('pit-'))
  assert.equal((await run('status','two')).connected,false)
  assert.equal((await run('refresh')).connected,true)
  await run('disconnect');assert.equal((await run('status')).connected,false)
  }finally{globalThis.fetch=orig;if(old===undefined)delete process.env.IQ_SYNC_KEY;else process.env.IQ_SYNC_KEY=old}
+})
+
+import {dailyHL} from './api/sync.ts'
+test("CRM checks stay bounded, validate location and suppress personal fields",async()=>{
+ const data=await formTotals("loc","token",async url=>{
+ if(url.pathname.includes("submissions"))return Response.json({submissions:Array.from({length:6},(_,i)=>({id:"x"+i,contactId:"private"+i,others:{eventData:{page:{url:"https://example.com/?utm_source=iq_search"}}}}))})
+ const id=url.pathname.split('/').pop()
+ if(id.endsWith('2'))return new Response(null,{status:404})
+ return Response.json({contact:{id,locationId:id.endsWith('1')?'other':'loc'}})
+ },true)
+ assert.equal(data.verified,3);assert.equal(data.unchecked,1);assert.equal(data.unavailable,1);assert.equal(data.missing,1)
+ assert.equal(data.sources.search,6);assert.ok(!JSON.stringify(data).includes("private"))
+})
+test("daily runner isolates failures and saves only valid snapshots",async()=>{
+ const old=process.env.IQ_SYNC_KEY
+ try{process.env.IQ_SYNC_KEY='33'.repeat(32)
+ const sealed=seal(JSON.stringify({locationId:'abc',secret:'fixture'}),'hl-daily:a')
+ const saved=[]
+ const result=await dailyHL(async(op,p)=>op==='due'?[{owner_id:'a',sealed},{owner_id:'b',sealed}]:saved.push(p),async()=>Response.json({submissions:[]}))
+ assert.deepEqual(result,{attempted:2,failed:1});assert.equal(saved[0].uid,'a');assert.equal(saved[0].report.total,0)
+ }finally{if(old===undefined)delete process.env.IQ_SYNC_KEY;else process.env.IQ_SYNC_KEY=old}
 })
