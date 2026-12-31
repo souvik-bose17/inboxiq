@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test checks.mjs",
+    "test": "node --test checks.mjs pulse.test.mjs reconcile.test.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite"
   },

@@ -1,4 +1,6 @@
-import {Pulse,usePulse} from "./Pulse";
+import { Diagnostics } from "./Diagnostics";
+import { ListFilter } from "lucide-react";
+import { Pulse, usePulse } from "./Pulse";
 import { Connected } from "./Connected";
 import { tools, goals } from "./Journey";
 import { toolView } from "./customer.js";
@@ -173,6 +175,8 @@ export function Client({
     [menu, toggle] = useState(false);
   const current = () => {
     const t = new URLSearchParams(location.search).get("tool");
+    if (t === "capture") return 18;
+    if (t === "quality") return 19;
     return t === null ? 0 : toolView(Number(t));
   };
   const [opened, activate] = useState(false);
@@ -181,7 +185,7 @@ export function Client({
     [error, say] = useState(""),
     [tick, poll] = useState(0),
     [search, find] = useState("");
- const pulse=usePulse(db,owner,preview,items);
+  const pulse = usePulse(db, owner, preview, items);
 
   useEffect(() => {
     const change = () => {
@@ -278,7 +282,14 @@ export function Client({
   const { campaigns, rank, delivered, ctr, crm, gap } = customerReport(
     items || [],
   );
-  const tabs = ["Overview", "Campaigns", "Connections", ...tools];
+  const tabs = [
+    "Overview",
+    "Campaigns",
+    "Connections",
+    ...tools,
+    "Lead capture",
+    "Data quality",
+  ];
   const page = view === 0 ? 6 : view === 1 ? 0 : view === 2 ? 5 : view - 3;
 
   const enter = (i: number) => {
@@ -290,7 +301,14 @@ export function Client({
     const url = new URL(location.href);
     if (i === 0) url.searchParams.delete("tool");
     else
-      url.searchParams.set("tool", String(i === 1 ? 0 : i === 2 ? 5 : i - 3));
+      url.searchParams.set(
+        "tool",
+        i === 18
+          ? "capture"
+          : i === 19
+            ? "quality"
+            : String(i === 1 ? 0 : i === 2 ? 5 : i - 3),
+      );
     if (i !== view) history.pushState(null, "", url);
     go(i);
     window.scrollTo(0, 0);
@@ -318,6 +336,7 @@ export function Client({
           <div className="iqList" id="moduleLinks">
             {[
               ["Workspace", 6, 14, 13, 0, 3, 2, 12],
+              ["Diagnostics", 15, 16],
               ["Planning", 1, 10, 4, 9, 11],
               ["Data", 5, 7],
             ].map(([label, ...ids]) => (
@@ -325,19 +344,22 @@ export function Client({
                 <small>{label}</small>
                 {ids.map((n) => {
                   const i = Number(n),
-                    Icon = icons[i];
+                    Icon =
+                      i === 15 ? ListFilter : i === 16 ? ShieldCheck : icons[i];
                   return (
                     <button
                       key={i}
                       aria-current={page === i ? "page" : undefined}
-                      onClick={() => enter(toolView(i))}
+                      onClick={() => enter(i >= 15 ? i + 3 : toolView(i))}
                     >
                       <Icon size={17} />
                       {i === 6
                         ? "Dashboard"
                         : i === 5
                           ? "Connections"
-                          : tools[i]}
+                          : i >= 15
+                            ? tabs[i + 3]
+                            : tools[i]}
                     </button>
                   );
                 })}
@@ -365,7 +387,7 @@ export function Client({
               </small>
               <h1>{view === 0 ? "Marketing overview" : tabs[view]}</h1>
             </div>
-            {view !== 2 && !preview && (
+            {view < 18 && view !== 2 && !preview && (
               <button
                 onClick={() => {
                   load(null);
@@ -377,260 +399,289 @@ export function Client({
               </button>
             )}
           </div>
-          {error && <p role="alert">{error}</p>}
-          {view !== 2 && !preview && !!items?.length && (
-            <Fresh
-              rows={items}
-              owner={owner}
-              db={db}
-              reload={() => poll((x) => x + 1)}
+          {view >= 18 ? (
+            <Diagnostics
+              key={owner || "preview"}
+              quality={view === 19}
+              change={() => enter(view === 18 ? 19 : 18)}
             />
-          )}
-          {view === 0 && (
-            <Journey
-              rows={items}
-              goal={goal}
-              choose={choose}
-              saving={saving}
-              name={name}
-              preview={preview}
-              connect={() => enter(2)}
-            />
-          )}
-          {view === 2 ? (
-            preview ? (
-              <div className="clCard">
-                <h2>Connect your own account</h2>
-                <p>
-                  Exit this fictional preview to manage read-only connections.
-                </p>
-                <a href="/client">Open my workspace</a>
-              </div>
-            ) : (
-              <>
-                <p>
-                  Choose an available integration and approve access in your
-                  provider’s window. Return to Overview after the first refresh.
-                  Allow pop-ups for InboxIQ.
-                </p>
-                <Connections
-                  db={db}
-                  title="Personal"
-                  team=""
-                  category="All"
-                  q=""
-                  customer
-                />
-              </>
-            )
-          ) : !items ? (
-            !error && <p role="status">Loading your reports…</p>
-          ) : !items.length && view < 3 ? (
-            <div className="clCard clStart">
-              <small>AVAILABLE SOURCES</small>
-              <h2>Bring in your first report</h2>
-              <p>
-                Choose a provider, review the permissions and connect. Your
-                dashboard starts with your own data.
-              </p>
-              <div className="clPair">
-                {["Brevo", "HubSpot"].map((n, i) => (
-                  <div className="clCard" key={n}>
-                    <h3>{n}</h3>
-                    <p>
-                      {i
-                        ? "Review contacts, leads and customers."
-                        : "Review delivered emails and unique clicks."}
-                    </p>
-                    <button className="primary" onClick={() => enter(2)}>
-                      View connections <ArrowRight size={15} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <p>
-                Access depends on provider approval and account eligibility.
-              </p>
-            </div>
           ) : (
             <>
-              {!preview && (
-                <div className="clSources">
-                  {items.map((x) => (
-                    <span key={x.provider}>
-                      {x.provider === "brevo" ? "Brevo" : "HubSpot"} ·{" "}
-                      {x.issue
-                        ? "Refresh failed · "
-                        : x.running
-                          ? "Refreshing · "
-                          : ""}
-                      {x.updated
-                        ? "Last report " + new Date(x.updated).toLocaleString()
-                        : "Report pending"}
-                    </span>
-                  ))}
-                  {items.length < 2 && (
-                    <button onClick={() => enter(2)}>Add a connection</button>
-                  )}
-                </div>
+              {error && <p role="alert">{error}</p>}
+              {view !== 2 && !preview && !!items?.length && (
+                <Fresh
+                  rows={items}
+                  owner={owner}
+                  db={db}
+                  reload={() => poll((x) => x + 1)}
+                />
               )}
-              {view >= 3 ? (
-                <Signals
-                  id={page}
+              {view === 0 && (
+                <Journey
                   rows={items}
                   goal={goal}
+                  choose={choose}
+                  saving={saving}
+                  name={name}
                   preview={preview}
                   connect={() => enter(2)}
                 />
-              ) : view === 0 ? (
-                <>
-                  <div className="clStats">
-                    {cards.map(([title, v, Icon, provider]) => (
-                      <div className="clCard" key={title}>
-                        <div>
-                          <Icon size={17} />
-                          {title}
-                        </div>
-                        <strong>{v}</strong>
-                        <span>{provider}</span>
+              )}
+              {view === 2 ? (
+                preview ? (
+                  <div className="clCard">
+                    <h2>Connect your own account</h2>
+                    <p>
+                      Exit this fictional preview to manage read-only
+                      connections.
+                    </p>
+                    <a href="/client">Open my workspace</a>
+                  </div>
+                ) : (
+                  <>
+                    <p>
+                      Choose an available integration and approve access in your
+                      provider’s window. Return to Overview after the first
+                      refresh. Allow pop-ups for InboxIQ.
+                    </p>
+                    <Connections
+                      db={db}
+                      title="Personal"
+                      team=""
+                      category="All"
+                      q=""
+                      customer
+                    />
+                  </>
+                )
+              ) : !items ? (
+                !error && <p role="status">Loading your reports…</p>
+              ) : !items.length && view < 3 ? (
+                <div className="clCard clStart">
+                  <small>AVAILABLE SOURCES</small>
+                  <h2>Bring in your first report</h2>
+                  <p>
+                    Choose a provider, review the permissions and connect. Your
+                    dashboard starts with your own data.
+                  </p>
+                  <div className="clPair">
+                    {["Brevo", "HubSpot"].map((n, i) => (
+                      <div className="clCard" key={n}>
+                        <h3>{n}</h3>
+                        <p>
+                          {i
+                            ? "Review contacts, leads and customers."
+                            : "Review delivered emails and unique clicks."}
+                        </p>
+                        <button className="primary" onClick={() => enter(2)}>
+                          View connections <ArrowRight size={15} />
+                        </button>
                       </div>
                     ))}
-                  </div>
-                  <div className="clPair">
-                    <div className="clCard">
-                      <h2>Top campaigns</h2>
-                      <p>Unique clicks per delivery · up to 50 recent sends</p>
-                      {rank.slice(0, 5).map((x: Row, i: number) => (
-                        <div className="clRank" key={i}>
-                          <div>
-                            {x.name}
-                            <b>{rate(x.rate)}</b>
-                          </div>
-                          <progress value={x.rate} max={rank[0].rate || 1} />
-                        </div>
-                      ))}
-                      {!rank.length && (
-                        <p>No campaigns with click and delivery data yet.</p>
-                      )}
-                      <button onClick={() => enter(1)}>
-                        View campaigns <ArrowRight size={15} />
-                      </button>
-                    </div>
-                    <div>
-                      <div className="clCard clAction">
-                        <small>
-                          <Lightbulb size={16} /> NEXT REVIEW
-                        </small>
-                        <h2>
-                          {gap
-                            ? gap.name
-                            : rank[0]?.name || "Campaign insights"}
-                        </h2>
-                        <p>
-                          {gap
-                            ? gap.miss +
-                              " more clicks would match the overall " +
-                              rate(ctr) +
-                              " click rate at this delivery volume. Check the offer and test one clearer call to action. This is a comparison, not predicted growth."
-                            : rank.length
-                              ? "Use this campaign as a comparison. Check audience size and offer before changing your next draft."
-                              : "Connect Brevo and refresh a sent campaign to unlock comparisons."}
-                        </p>
-                      </div>
-                      <div className="clCard">
-                        <h2>CRM snapshot</h2>
-                        {crm ? (
-                          <>
-                            <p>
-                              HubSpot counts are separate from email results.
-                            </p>
-                            {["lead", "customer"].map((k) => (
-                              <div className="clLine" key={k}>
-                                {k === "lead" ? "Leads" : "Customers"}
-                                <b>{fmt(crm[k])}</b>
-                              </div>
-                            ))}
-                          </>
-                        ) : (
-                          <button onClick={() => enter(2)}>
-                            View HubSpot availability
-                          </button>
-                        )}
-                      </div>
-                    </div>
                   </div>
                   <p>
-                    Click rate includes {rank.length} of {campaigns.length}{" "}
-                    campaigns with known clicks and positive deliveries. Missing
-                    figures appear as —.
+                    Access depends on provider approval and account eligibility.
                   </p>
-                </>
-              ) : (
-                <div className="clCard">
-                  <label>
-                    Search campaigns
-                    <input
-                      type="search"
-                      value={search}
-                      onChange={(e) => find(e.target.value)}
-                      placeholder="Campaign name"
-                    />
-                  </label>
-                  {campaigns
-                    .filter((x: Row) =>
-                      x.name.toLowerCase().includes(search.toLowerCase()),
-                    )
-                    .map((x: Row, i: number) => (
-                      <div className="clCampaign" key={i}>
-                        <b>{x.name}</b>
-                        <span>{fmt(x.delivered)} delivered</span>
-                        <span>{fmt(x.uniqueViews)} unique opens</span>
-                        <span>{fmt(x.uniqueClicks)} unique clicks</span>
-                      </div>
-                    ))}
-                  {!campaigns.length ? (
-                    <p>No Brevo campaigns available. Check your connection.</p>
-                  ) : (
-                    !campaigns.some((x: Row) =>
-                      x.name.toLowerCase().includes(search.toLowerCase()),
-                    ) && <p>No matching campaigns.</p>
-                  )}
                 </div>
+              ) : (
+                <>
+                  {!preview && (
+                    <div className="clSources">
+                      {items.map((x) => (
+                        <span key={x.provider}>
+                          {x.provider === "brevo" ? "Brevo" : "HubSpot"} ·{" "}
+                          {x.issue
+                            ? "Refresh failed · "
+                            : x.running
+                              ? "Refreshing · "
+                              : ""}
+                          {x.updated
+                            ? "Last report " +
+                              new Date(x.updated).toLocaleString()
+                            : "Report pending"}
+                        </span>
+                      ))}
+                      {items.length < 2 && (
+                        <button onClick={() => enter(2)}>
+                          Add a connection
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {view >= 3 ? (
+                    <Signals
+                      id={page}
+                      rows={items}
+                      goal={goal}
+                      preview={preview}
+                      connect={() => enter(2)}
+                    />
+                  ) : view === 0 ? (
+                    <>
+                      <div className="clStats">
+                        {cards.map(([title, v, Icon, provider]) => (
+                          <div className="clCard" key={title}>
+                            <div>
+                              <Icon size={17} />
+                              {title}
+                            </div>
+                            <strong>{v}</strong>
+                            <span>{provider}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="clPair">
+                        <div className="clCard">
+                          <h2>Top campaigns</h2>
+                          <p>
+                            Unique clicks per delivery · up to 50 recent sends
+                          </p>
+                          {rank.slice(0, 5).map((x: Row, i: number) => (
+                            <div className="clRank" key={i}>
+                              <div>
+                                {x.name}
+                                <b>{rate(x.rate)}</b>
+                              </div>
+                              <progress
+                                value={x.rate}
+                                max={rank[0].rate || 1}
+                              />
+                            </div>
+                          ))}
+                          {!rank.length && (
+                            <p>
+                              No campaigns with click and delivery data yet.
+                            </p>
+                          )}
+                          <button onClick={() => enter(1)}>
+                            View campaigns <ArrowRight size={15} />
+                          </button>
+                        </div>
+                        <div>
+                          <div className="clCard clAction">
+                            <small>
+                              <Lightbulb size={16} /> NEXT REVIEW
+                            </small>
+                            <h2>
+                              {gap
+                                ? gap.name
+                                : rank[0]?.name || "Campaign insights"}
+                            </h2>
+                            <p>
+                              {gap
+                                ? gap.miss +
+                                  " more clicks would match the overall " +
+                                  rate(ctr) +
+                                  " click rate at this delivery volume. Check the offer and test one clearer call to action. This is a comparison, not predicted growth."
+                                : rank.length
+                                  ? "Use this campaign as a comparison. Check audience size and offer before changing your next draft."
+                                  : "Connect Brevo and refresh a sent campaign to unlock comparisons."}
+                            </p>
+                          </div>
+                          <div className="clCard">
+                            <h2>CRM snapshot</h2>
+                            {crm ? (
+                              <>
+                                <p>
+                                  HubSpot counts are separate from email
+                                  results.
+                                </p>
+                                {["lead", "customer"].map((k) => (
+                                  <div className="clLine" key={k}>
+                                    {k === "lead" ? "Leads" : "Customers"}
+                                    <b>{fmt(crm[k])}</b>
+                                  </div>
+                                ))}
+                              </>
+                            ) : (
+                              <button onClick={() => enter(2)}>
+                                View HubSpot availability
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <p>
+                        Click rate includes {rank.length} of {campaigns.length}{" "}
+                        campaigns with known clicks and positive deliveries.
+                        Missing figures appear as —.
+                      </p>
+                    </>
+                  ) : (
+                    <div className="clCard">
+                      <label>
+                        Search campaigns
+                        <input
+                          type="search"
+                          value={search}
+                          onChange={(e) => find(e.target.value)}
+                          placeholder="Campaign name"
+                        />
+                      </label>
+                      {campaigns
+                        .filter((x: Row) =>
+                          x.name.toLowerCase().includes(search.toLowerCase()),
+                        )
+                        .map((x: Row, i: number) => (
+                          <div className="clCampaign" key={i}>
+                            <b>{x.name}</b>
+                            <span>{fmt(x.delivered)} delivered</span>
+                            <span>{fmt(x.uniqueViews)} unique opens</span>
+                            <span>{fmt(x.uniqueClicks)} unique clicks</span>
+                          </div>
+                        ))}
+                      {!campaigns.length ? (
+                        <p>
+                          No Brevo campaigns available. Check your connection.
+                        </p>
+                      ) : (
+                        !campaigns.some((x: Row) =>
+                          x.name.toLowerCase().includes(search.toLowerCase()),
+                        ) && <p>No matching campaigns.</p>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+              {[6, 7, 13, 14].includes(page) && (
+                <Pulse pulse={pulse} preview={preview} goal={goal} />
+              )}
+              {page !== 5 && (
+                <Connected
+                  pulse={pulse}
+                  rows={items || []}
+                  page={page}
+                  goal={goal}
+                  preview={preview}
+                />
+              )}
+              {!preview && (
+                <details
+                  hidden={page === 5}
+                  className="iqPlan"
+                  key="planner"
+                  onToggle={(e) => {
+                    if (e.currentTarget.open) activate(true);
+                  }}
+                >
+                  <summary>
+                    {page === 7
+                      ? "Show sync activity"
+                      : "Separate sample & CSV tools · " + tools[page]}
+                  </summary>
+                  {opened &&
+                    renderTool(page === 5 ? 6 : page, (i) =>
+                      enter(toolView(i)),
+                    )}
+                </details>
+              )}
+              {preview && (
+                <p>
+                  Fictional preview ·{" "}
+                  <a href="/client">Sign in for planning tools</a>
+                </p>
               )}
             </>
-          )}
-          {[6,7,13,14].includes(page)&&<Pulse pulse={pulse} preview={preview} goal={goal}/>}
-          {page !== 5 && (
-            <Connected pulse={pulse}
-              rows={items || []}
-              page={page}
-              goal={goal}
-              preview={preview}
-            />
-          )}
-          {!preview && (
-            <details
-              hidden={page === 5}
-              className="iqPlan"
-              key="planner"
-              onToggle={(e) => {
-                if (e.currentTarget.open) activate(true);
-              }}
-            >
-              <summary>
-                {page === 7
-                  ? "Show sync activity"
-                  : "Separate sample & CSV tools · " + tools[page]}
-              </summary>
-              {opened &&
-                renderTool(page === 5 ? 6 : page, (i) => enter(toolView(i)))}
-            </details>
-          )}
-          {preview && (
-            <p>
-              Fictional preview ·{" "}
-              <a href="/client">Sign in for planning tools</a>
-            </p>
           )}
           {legal}
         </div>
